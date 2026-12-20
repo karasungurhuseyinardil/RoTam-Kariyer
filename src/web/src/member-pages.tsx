@@ -7,7 +7,7 @@ import { ArrowRight, Bookmark, CheckCircle2, ChevronRight, ClipboardList, Credit
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { api, ApiError, type AccountSummary, type Plan, type Profile, type Subscription } from './api'
 import { useAuth, useMembership } from './auth'
-import { Brand, DemoBanner, ThemeToggle } from './components'
+import { Brand, ThemeToggle } from './components'
 import type { Draft } from './intelligence-pages'
 
 async function getProfile() {
@@ -74,20 +74,18 @@ export function Dashboard() {
   const notifications = useQuery({ queryKey: ['notifications', 1], queryFn: () => api<{ id: string; readAt: string | null }[]>('/me/notifications?page=1') })
   const current = currentSubscription(subscriptions.data)
   const unreadCount = notifications.data?.filter(n => !n.readAt).length ?? 0
-  const showDemo = !isPaidMember && !isCheckingMembership && (profile.isError || subscriptions.isError)
+  const showFallback = !isPaidMember && !isCheckingMembership && (profile.isError || subscriptions.isError)
   return <>
     <div className="member-heading"><div className="kicker">ÖZET</div><h1>{profile.data?.fullName ? 'Merhaba, ' + profile.data.fullName : 'Kariyer özetin'}</h1><p>Profilini, abonelik durumunu ve kayıtlı başvurularını buradan takip edebilirsin.</p></div>
-    {showDemo && <DemoBanner message="Sunucudan canlı hesap verisi alınamadığı için ücretsiz görünümde örnek özet gösterilmektedir. Üyeliği olan kullanıcılar yalnızca gerçek veriyi görür."
-      onRetry={() => { profile.refetch(); subscriptions.refetch() }} />}
     <div className="member-banner"><span className="banner-icon"><Compass size={28} /></span><div><h2>Profil bilgilerini güncel tut</h2><p>Beceri, deneyim ve şehir tercihlerini doldurarak ilan eşleşmelerini iyileştir.</p></div><Link className="button primary" to="/panel/profil">Profili düzenle <ArrowRight size={17} /></Link></div>
     <div className="dashboard-grid">
       <article className="dashboard-card"><span className="feature-icon blue"><UserRound size={23} /></span><h2>Kariyer profilim</h2>
-        {profile.isPending ? <div className="skeleton small" /> : profile.isError && !showDemo ? <LoadError retry={profile.refetch} /> :
-          <><p>{profile.data ? `${profile.data.city || 'Şehir belirtilmedi'} · ${profile.data.experienceMonths ?? 0} ay deneyim` : showDemo ? 'Örnek görünüm · İstanbul · 24 ay deneyim (Demo)' : 'Henüz bir kariyer profili oluşturmadın.'}</p><Link className="text-link" to="/panel/profil">Profili aç <ChevronRight size={17} /></Link></>}
+        {profile.isPending ? <div className="skeleton small" /> : profile.isError && !showFallback ? <LoadError retry={profile.refetch} /> :
+          <><p>{profile.data ? `${profile.data.city || 'Şehir belirtilmedi'} · ${profile.data.experienceMonths ?? 0} ay deneyim` : 'Henüz bir kariyer profili oluşturmadın.'}</p><Link className="text-link" to="/panel/profil">Profili aç <ChevronRight size={17} /></Link></>}
       </article>
       <article className="dashboard-card"><span className="feature-icon teal"><CreditCard size={23} /></span><h2>Üyelik durumum</h2>
-        {subscriptions.isPending ? <div className="skeleton small" /> : subscriptions.isError && !showDemo ? <LoadError retry={subscriptions.refetch} /> :
-          <><p>{account?.activePlan ? `${account.activePlan.name} · Bitiş ${new Date(account.activePlan.endDate).toLocaleDateString('tr-TR')}` : current ? 'Aktif üyeliğin bulunuyor.' : showDemo ? 'Örnek görünüm · Aktif üyelik bulunmuyor (Demo)' : 'Şu anda aktif bir üyeliğin bulunmuyor.'}</p><Link className="text-link" to="/panel/abonelik">Aboneliği incele <ChevronRight size={17} /></Link></>}
+        {subscriptions.isPending ? <div className="skeleton small" /> : subscriptions.isError && !showFallback ? <LoadError retry={subscriptions.refetch} /> :
+          <><p>{account?.activePlan ? `${account.activePlan.name} · Bitiş ${new Date(account.activePlan.endDate).toLocaleDateString('tr-TR')}` : current ? 'Aktif üyeliğin bulunuyor.' : 'Şu anda aktif bir üyeliğin bulunmuyor.'}</p><Link className="text-link" to="/panel/abonelik">Aboneliği incele <ChevronRight size={17} /></Link></>}
       </article>
       <article className="dashboard-card"><span className="feature-icon blue"><Bookmark size={23} /></span><h2>Takip ve başvurular</h2>
         <p>Kayıtlı ilanlarını ve başvuru aşamalarını tek listeden yönet.</p>

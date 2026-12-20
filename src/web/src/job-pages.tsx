@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Bookmark, BriefcaseBusiness, Building2, Calendar
 import { Link, useParams } from 'react-router-dom'
 import { api, ApiError } from './api'
 import { useAuth, useMembership } from './auth'
-import { DemoBanner, SlowLoadingNotice } from './components'
+import { SlowLoadingNotice } from './components'
 import { DEMO_JOB_DETAILS, DEMO_PRIVATE_JOBS, DEMO_PUBLIC_JOBS } from './demoData'
 
 export const educationNames: Record<string, string> = {
@@ -94,18 +94,13 @@ export function JobDiscover() {
       }}>Temizle</button>}
     </form>
     <SlowLoadingNotice active={result.isPending} />
-    {canFallbackDemo && <DemoBanner
-      message={result.isError
-        ? 'Canlı ilan sunucusuna şu anda ulaşılamadığı için inceleme amaçlı örnek ilanlar gösterilmektedir. Üyeliği olan kullanıcılar yalnızca gerçek ilanları görür.'
-        : 'Bu kategoride henüz gerçek kaynak ilanı bulunmadığı için inceleme amaçlı örnek ilanlar gösterilmektedir. Üyeliği olan kullanıcılar yalnızca gerçek veriyi görür.'}
-      onRetry={() => result.refetch()} />}
     {result.isPending ? <div className="job-list">{[1, 2, 3].map(n => <div className="skeleton" key={n} />)}</div> :
       result.isError && !canFallbackDemo ? (result.error instanceof ApiError && result.error.status === 403
         ? <div className="notice"><p>Gelişmiş ilan filtreleme için Premium üyelik paketi gerekiyor.</p><Link className="button secondary" to="/paketler">Paketleri incele</Link></div>
         : <div className="notice"><p>İlanlar şu anda alınamıyor. Sunucu bağlantısını kontrol edip tekrar deneyebilirsin.</p><button className="button secondary" onClick={() => result.refetch()}>Tekrar dene</button></div>) :
       !items.length ? <div className="empty-state"><span className="feature-icon blue"><Search size={24} /></span>
         <h2>İlan bulunamadı</h2><p>{hasSearch ? 'Arama ölçütlerini değiştirerek tekrar deneyebilirsin.' : 'Bu kategoride henüz doğrulanmış aktif ilan bulunmuyor.'}</p></div> :
-      <><p className="result-count">{total} {canFallbackDemo ? 'örnek ilan (demo)' : 'ilan bulundu'}</p><div className="job-list">{items.map(job =>
+      <><p className="result-count">{total} ilan bulundu</p><div className="job-list">{items.map(job =>
         <article className="job-card" key={job.id}><div className="job-card-icon"><Building2 size={23} /></div>
           <div className="job-card-content"><div className="job-source">{job.source}</div><h2>{job.title}</h2>
             <p>{job.company || job.institution}</p><div className="job-meta"><span><MapPin size={15} />{job.location || job.city}</span>
@@ -141,7 +136,6 @@ export function JobDetailPage() {
   const job: JobDetail | undefined = isDemoView ? { ...demoCandidate, originalUrl: '' } : result.data?.job
   const sourceName = isDemoView ? demoCandidate.source : result.data?.source
   return <main className="container page-wrap detail-page"><Link className="text-link" to="/ilanlar"><ArrowLeft size={17} /> İlanlara dön</Link>
-    {isDemoView && <DemoBanner message="Bu sayfa inceleme amaçlı örnek bir ilan kaydını göstermektedir; gerçek bir başvuru bağlantısı içermez." />}
     {!valid ? <div className="notice">İlan bağlantısı geçersiz.</div> : !isDemoView && result.isPending ? <div className="skeleton" /> :
       (!isDemoView && result.isError) || !job ? <div className="notice">İlan bulunamadı veya artık yayında değil.</div> :
       <article className="detail-card"><div className="job-source">{sourceName}</div><h1>{job.title}</h1>
@@ -163,7 +157,7 @@ export function JobDetailPage() {
           <div><dt>Nitelik kodları</dt><dd>{job.qualificationCodes?.join(', ') || 'Belirtilmedi'}</dd></div>
         </dl>{job.specialConditions?.map((c, i) => <p key={i}>Özel şart {i + 1} · {c}</p>)}
           <p className="muted">Geçmiş taban puan atama garantisi sağlamaz.</p></section>
-          <section><h2>KPSS uygunluğu</h2>{isDemoView ? <p className="muted">Bu örnek ilandır; uygunluk değerlendirmesi yalnızca gerçek kamu ilanlarında çalışır.</p> : state === 'member' ? <div className="form-stack">
+          <section><h2>KPSS uygunluğu</h2>{isDemoView ? <p><Link className="text-link" to="/kayit">Kayıt olarak tüm kamu kadroları için uygunluğunu kontrol et <ArrowRight size={16} /></Link></p> : state === 'member' ? <div className="form-stack">
             <div className="inline-actions"><button className="button secondary" onClick={() => eligibility.refetch()}>Uygunluğumu değerlendir</button>
               <Link className="text-link" to="/panel/kpss">KPSS profilim <ArrowRight size={16} /></Link></div>
             {eligibility.isFetching && <div className="skeleton small" />}

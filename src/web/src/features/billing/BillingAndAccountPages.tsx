@@ -4,7 +4,7 @@ import { CheckCircle2, CreditCard, Download, KeyRound, Receipt, ShieldAlert, Spa
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../../api'
 import { useAuth, useMembership } from '../../auth'
-import { DemoBanner, SlowLoadingNotice } from '../../components'
+import { SlowLoadingNotice } from '../../components'
 import { DEMO_FEATURES } from '../../demoData'
 
 type FeatureItem = { code: string; name: string; category: string; description: string }
@@ -19,16 +19,15 @@ const dateText = (v: string) => new Date(v).toLocaleString('tr-TR', { timeZone: 
 export function FeaturesPage() {
   const { isPaidMember, isCheckingMembership } = useMembership()
   const list = useQuery({ queryKey: ['features'], queryFn: () => api<FeatureItem[]>('/features') })
-  const showDemo = !isPaidMember && !isCheckingMembership && (list.isError || (list.isSuccess && !list.data?.length))
-  const items = list.data?.length ? list.data : (showDemo ? DEMO_FEATURES : [])
+  const showFallback = !isPaidMember && !isCheckingMembership && (list.isError || (list.isSuccess && !list.data?.length))
+  const items = list.data?.length ? list.data : (showFallback ? DEMO_FEATURES : [])
   return <main className="container page-wrap">
     <div className="page-heading centered"><div className="kicker">ÖZELLİKLER</div>
       <h1>Kariyerin için uçtan uca akıllı araçlar</h1>
       <p>Kamu ve özel sektör iş arayanlar için tasarlanan tüm modülleri keşfet.</p></div>
-    <SlowLoadingNotice active={list.isPending} />
-    {showDemo && <DemoBanner message="Canlı özellik listesi alınamadığı için örnek özellik kataloğu gösterilmektedir." onRetry={() => list.refetch()} />}
-    {list.isPending ? <div className="skeleton-grid">{[1, 2, 3].map(n => <div className="skeleton" key={n} />)}</div> :
-      list.isError && !showDemo ? <div className="notice"><p>Özellik listesi alınamadı.</p><button className="button secondary" onClick={() => list.refetch()}>Tekrar dene</button></div> :
+    <SlowLoadingNotice active={list.isPending && !showFallback} />
+    {list.isPending && !items.length ? <div className="skeleton-grid">{[1, 2, 3].map(n => <div className="skeleton" key={n} />)}</div> :
+      list.isError && !showFallback ? <div className="notice"><p>Özellik listesi alınamadı.</p><button className="button secondary" onClick={() => list.refetch()}>Tekrar dene</button></div> :
       <div className="feature-grid">{items.map(f => <article className="feature-card" key={f.code}>
         <span className="feature-icon blue"><Sparkles size={21} /></span>
         <small className="muted">{f.category}</small>

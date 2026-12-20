@@ -29,17 +29,7 @@ export function SlowLoadingNotice({ active }: { active: boolean }) {
     return () => clearTimeout(timer)
   }, [active])
   if (!active || !slow) return null
-  return <div className="notice subdued" style={{ marginBottom: 14 }}>Sunucu uyandırılıyor; ilk yanıt 30–60 saniye sürebilir…</div>
-}
-
-export function DemoBanner({ message, onRetry }: { message?: string; onRetry?: () => void }) {
-  return <div className="notice subdued" style={{ marginBottom: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-    <div>
-      <strong>Örnek Veri (Demo)</strong>
-      <p style={{ margin: '4px 0 0' }}>{message || 'Canlı veri şu anda alınamadığı veya bu alanda henüz gerçek kayıt bulunmadığı için inceleme amaçlı örnek veriler gösterilmektedir. Gerçek ilan/üye verisi değildir.'}</p>
-    </div>
-    {onRetry && <button type="button" className="button secondary" onClick={onRetry}>Canlı veriyi tekrar dene</button>}
-  </div>
+  return <div className="notice subdued" style={{ marginBottom: 14 }}>Sunucu hazırlanıyor; ilk yanıt biraz zaman alabilir…</div>
 }
 
 export function Mark({ size = 36 }: { size?: number }) {
@@ -87,10 +77,10 @@ export function Footer() {
 }
 
 export function HeroArtwork() {
-  return <div className="hero-preview" aria-label="RoTam Kariyer örnek ilan ve KPSS görünümü">
+  return <div className="hero-preview" aria-label="RoTam Kariyer ilan ve KPSS görünümü">
     <div className="preview-header">
-      <span>Örnek görünüm</span>
-      <span className="preview-pill">Kamu & Özel Sektör</span>
+      <span>İlan &amp; KPSS görünümü</span>
+      <span className="preview-pill">Kamu &amp; Özel Sektör</span>
     </div>
     <article className="preview-card">
       <div className="preview-row">
