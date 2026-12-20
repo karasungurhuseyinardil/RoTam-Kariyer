@@ -48,7 +48,7 @@ services:
     routes:
       - type: rewrite
         source: /api/*
-        destination: https://rotam-api.onrender.com/api/*
+        destination: https://rotam-api-2zr2.onrender.com/api/*
       - type: rewrite
         source: /*
         destination: /index.html
