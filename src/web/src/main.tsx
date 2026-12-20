@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ApiError } from './api'
 import { AuthProvider, useAuth } from './auth'
 import { Header, Footer } from './components'
 import { Home, NotFound, Pricing } from './public-pages'
@@ -17,7 +18,16 @@ import { FeaturesPage, BillingHistoryPage, AccountSettingsPage } from './feature
 import { AdminGuard, AdminDashboardPage, AdminUsersPage, AdminPlansPage, AdminJobsPage, AdminConfigAndLogsPage } from './features/admin/AdminPages'
 import './styles.css'
 
-const query = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false } } })
+const query = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      refetchOnWindowFocus: false,
+      retry: (count, error) => count < 2 && error instanceof ApiError && [0, 502, 503, 504].includes(error.status),
+      retryDelay: 2500,
+    },
+  },
+})
 function ScrollToLocation() {
   const { pathname, hash } = useLocation()
   useEffect(() => {

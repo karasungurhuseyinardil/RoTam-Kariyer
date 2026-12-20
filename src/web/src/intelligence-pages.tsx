@@ -161,7 +161,7 @@ export function ChatPage() {
               <div className="inline-actions"><input aria-label="İlan ara" value={jobQuery} maxLength={150} onChange={e => setJobQuery(e.target.value)} />
                 <button type="button" className="button secondary" onClick={() => setJobFilter(jobQuery.trim())}>Ara</button></div>
               {choices.isFetching && <p>İlanlar aranıyor…</p>}
-              {choices.isError && <p>İlanlar alınamadı.</p>}
+              {choices.isError && <div className="inline-actions"><p>İlanlar alınamadı.</p><button type="button" className="button secondary" onClick={() => choices.refetch()}>Tekrar dene</button></div>}
               {choices.data?.items.map(j => <button type="button" className="button secondary" key={j.id}
                 disabled={jobs.length >= 3 || jobs.some(x => x.id === j.id)} onClick={() => setJobs([...jobs, j])}>{j.title} · {j.company}</button>)}
               {jobs.map(j => <div className="inline-actions" key={j.id}><span>{j.title}</span>

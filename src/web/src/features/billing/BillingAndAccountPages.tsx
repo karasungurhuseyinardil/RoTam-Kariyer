@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, CreditCard, Download, KeyRound, Receipt, ShieldAlert, Sparkles, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../../api'
-import { useAuth } from '../../auth'
+import { useAuth, useMembership } from '../../auth'
+import { DemoBanner, SlowLoadingNotice } from '../../components'
+import { DEMO_FEATURES } from '../../demoData'
 
 type FeatureItem = { code: string; name: string; category: string; description: string }
 type BillingData = {
@@ -15,14 +17,19 @@ type SessionRow = { id: string; familyId: string; expiresAt: string }
 const dateText = (v: string) => new Date(v).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })
 
 export function FeaturesPage() {
-  const list = useQuery({ queryKey: ['features'], queryFn: () => api<FeatureItem[]>('/features'), retry: false })
+  const { isPaidMember, isCheckingMembership } = useMembership()
+  const list = useQuery({ queryKey: ['features'], queryFn: () => api<FeatureItem[]>('/features') })
+  const showDemo = !isPaidMember && !isCheckingMembership && (list.isError || (list.isSuccess && !list.data?.length))
+  const items = list.data?.length ? list.data : (showDemo ? DEMO_FEATURES : [])
   return <main className="container page-wrap">
     <div className="page-heading centered"><div className="kicker">ÖZELLİKLER</div>
       <h1>Kariyerin için uçtan uca akıllı araçlar</h1>
       <p>Kamu ve özel sektör iş arayanlar için tasarlanan tüm modülleri keşfet.</p></div>
+    <SlowLoadingNotice active={list.isPending} />
+    {showDemo && <DemoBanner message="Canlı özellik listesi alınamadığı için örnek özellik kataloğu gösterilmektedir." onRetry={() => list.refetch()} />}
     {list.isPending ? <div className="skeleton-grid">{[1, 2, 3].map(n => <div className="skeleton" key={n} />)}</div> :
-      list.isError ? <div className="notice"><p>Özellik listesi alınamadı.</p><button className="button secondary" onClick={() => list.refetch()}>Tekrar dene</button></div> :
-      <div className="feature-grid">{list.data.map(f => <article className="feature-card" key={f.code}>
+      list.isError && !showDemo ? <div className="notice"><p>Özellik listesi alınamadı.</p><button className="button secondary" onClick={() => list.refetch()}>Tekrar dene</button></div> :
+      <div className="feature-grid">{items.map(f => <article className="feature-card" key={f.code}>
         <span className="feature-icon blue"><Sparkles size={21} /></span>
         <small className="muted">{f.category}</small>
         <h3>{f.name}</h3>
@@ -116,7 +123,7 @@ export function AccountSettingsPage() {
 
       <section className="profile-form form-stack">
         <h2>Aktif oturumlar</h2>
-        {sessions.isPending ? <div className="skeleton small" /> : sessions.isError ? <p className="muted">Oturumlar alınamadı.</p> :
+        {sessions.isPending ? <div className="skeleton small" /> : sessions.isError ? <div className="notice"><p>Oturumlar alınamadı.</p><button className="button secondary" onClick={() => sessions.refetch()}>Tekrar dene</button></div> :
           sessions.data.map(s => <div className="history-row" key={s.id}>
             <strong>Oturum ({s.familyId.slice(0, 8)})</strong>
             <span>Bitiş {dateText(s.expiresAt)}</span>

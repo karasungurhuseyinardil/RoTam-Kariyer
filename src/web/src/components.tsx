@@ -32,6 +32,16 @@ export function SlowLoadingNotice({ active }: { active: boolean }) {
   return <div className="notice subdued" style={{ marginBottom: 14 }}>Sunucu uyandırılıyor; ilk yanıt 30–60 saniye sürebilir…</div>
 }
 
+export function DemoBanner({ message, onRetry }: { message?: string; onRetry?: () => void }) {
+  return <div className="notice subdued" style={{ marginBottom: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+    <div>
+      <strong>Örnek Veri (Demo)</strong>
+      <p style={{ margin: '4px 0 0' }}>{message || 'Canlı veri şu anda alınamadığı veya bu alanda henüz gerçek kayıt bulunmadığı için inceleme amaçlı örnek veriler gösterilmektedir. Gerçek ilan/üye verisi değildir.'}</p>
+    </div>
+    {onRetry && <button type="button" className="button secondary" onClick={onRetry}>Canlı veriyi tekrar dene</button>}
+  </div>
+}
+
 export function Mark({ size = 36 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
     <rect width="48" height="48" rx="12" fill="#2F62DB" />

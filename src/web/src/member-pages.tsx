@@ -6,8 +6,8 @@ import { z } from 'zod'
 import { ArrowRight, Bookmark, CheckCircle2, ChevronRight, ClipboardList, CreditCard, LayoutDashboard, LogOut, Map, Receipt, Settings, Settings2, ShieldCheck, UserRound, Compass, Menu, X, GraduationCap, BriefcaseBusiness, FileText, Target, Sparkles, MessageCircle, Bell } from 'lucide-react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { api, ApiError, type AccountSummary, type Plan, type Profile, type Subscription } from './api'
-import { useAuth } from './auth'
-import { Brand, ThemeToggle } from './components'
+import { useAuth, useMembership } from './auth'
+import { Brand, DemoBanner, ThemeToggle } from './components'
 import type { Draft } from './intelligence-pages'
 
 async function getProfile() {
@@ -16,9 +16,9 @@ async function getProfile() {
 }
 const profileKey = ['me', 'profile']
 const subscriptionKey = ['me', 'subscription']
-function useProfile() { return useQuery({ queryKey: profileKey, queryFn: getProfile, retry: false }) }
+function useProfile() { return useQuery({ queryKey: profileKey, queryFn: getProfile }) }
 function useSubscriptions() {
-  return useQuery({ queryKey: subscriptionKey, queryFn: () => api<Subscription[]>('/me/subscription'), retry: false })
+  return useQuery({ queryKey: subscriptionKey, queryFn: () => api<Subscription[]>('/me/subscription') })
 }
 function currentSubscription(items: Subscription[] = []) {
   const now = Date.now()
@@ -66,25 +66,28 @@ export function MemberLayout() {
   </div>
 }
 function LoadError({ retry }: { retry: () => void }) {
-  return <div className="notice"><p>Bilgiler alınamadı. API bağlantısını kontrol et.</p><button className="button secondary" onClick={retry}>Tekrar dene</button></div>
+  return <div className="notice"><p>Sunucu yanıtı şu anda alınamadı. Bağlantıyı veya sunucu durumunu kontrol edip tekrar deneyin.</p><button className="button secondary" onClick={retry}>Tekrar dene</button></div>
 }
 export function Dashboard() {
   const profile = useProfile(), subscriptions = useSubscriptions()
-  const account = useQuery({ queryKey: ['me', 'account'], queryFn: () => api<AccountSummary>('/me/account'), retry: false })
-  const notifications = useQuery({ queryKey: ['notifications', 1], queryFn: () => api<{ id: string; readAt: string | null }[]>('/me/notifications?page=1'), retry: false })
+  const { isPaidMember, isCheckingMembership, account } = useMembership()
+  const notifications = useQuery({ queryKey: ['notifications', 1], queryFn: () => api<{ id: string; readAt: string | null }[]>('/me/notifications?page=1') })
   const current = currentSubscription(subscriptions.data)
   const unreadCount = notifications.data?.filter(n => !n.readAt).length ?? 0
+  const showDemo = !isPaidMember && !isCheckingMembership && (profile.isError || subscriptions.isError)
   return <>
     <div className="member-heading"><div className="kicker">ÖZET</div><h1>{profile.data?.fullName ? 'Merhaba, ' + profile.data.fullName : 'Kariyer özetin'}</h1><p>Profilini, abonelik durumunu ve kayıtlı başvurularını buradan takip edebilirsin.</p></div>
+    {showDemo && <DemoBanner message="Sunucudan canlı hesap verisi alınamadığı için ücretsiz görünümde örnek özet gösterilmektedir. Üyeliği olan kullanıcılar yalnızca gerçek veriyi görür."
+      onRetry={() => { profile.refetch(); subscriptions.refetch() }} />}
     <div className="member-banner"><span className="banner-icon"><Compass size={28} /></span><div><h2>Profil bilgilerini güncel tut</h2><p>Beceri, deneyim ve şehir tercihlerini doldurarak ilan eşleşmelerini iyileştir.</p></div><Link className="button primary" to="/panel/profil">Profili düzenle <ArrowRight size={17} /></Link></div>
     <div className="dashboard-grid">
       <article className="dashboard-card"><span className="feature-icon blue"><UserRound size={23} /></span><h2>Kariyer profilim</h2>
-        {profile.isPending ? <div className="skeleton small" /> : profile.isError ? <LoadError retry={profile.refetch} /> :
-          <><p>{profile.data ? `${profile.data.city || 'Şehir belirtilmedi'} · ${profile.data.experienceMonths ?? 0} ay deneyim` : 'Henüz bir kariyer profili oluşturmadın.'}</p><Link className="text-link" to="/panel/profil">Profili aç <ChevronRight size={17} /></Link></>}
+        {profile.isPending ? <div className="skeleton small" /> : profile.isError && !showDemo ? <LoadError retry={profile.refetch} /> :
+          <><p>{profile.data ? `${profile.data.city || 'Şehir belirtilmedi'} · ${profile.data.experienceMonths ?? 0} ay deneyim` : showDemo ? 'Örnek görünüm · İstanbul · 24 ay deneyim (Demo)' : 'Henüz bir kariyer profili oluşturmadın.'}</p><Link className="text-link" to="/panel/profil">Profili aç <ChevronRight size={17} /></Link></>}
       </article>
       <article className="dashboard-card"><span className="feature-icon teal"><CreditCard size={23} /></span><h2>Üyelik durumum</h2>
-        {subscriptions.isPending ? <div className="skeleton small" /> : subscriptions.isError ? <LoadError retry={subscriptions.refetch} /> :
-          <><p>{account.data?.activePlan ? `${account.data.activePlan.name} · Bitiş ${new Date(account.data.activePlan.endDate).toLocaleDateString('tr-TR')}` : current ? 'Aktif üyeliğin bulunuyor.' : 'Şu anda aktif bir üyeliğin bulunmuyor.'}</p><Link className="text-link" to="/panel/abonelik">Aboneliği incele <ChevronRight size={17} /></Link></>}
+        {subscriptions.isPending ? <div className="skeleton small" /> : subscriptions.isError && !showDemo ? <LoadError retry={subscriptions.refetch} /> :
+          <><p>{account?.activePlan ? `${account.activePlan.name} · Bitiş ${new Date(account.activePlan.endDate).toLocaleDateString('tr-TR')}` : current ? 'Aktif üyeliğin bulunuyor.' : showDemo ? 'Örnek görünüm · Aktif üyelik bulunmuyor (Demo)' : 'Şu anda aktif bir üyeliğin bulunmuyor.'}</p><Link className="text-link" to="/panel/abonelik">Aboneliği incele <ChevronRight size={17} /></Link></>}
       </article>
       <article className="dashboard-card"><span className="feature-icon blue"><Bookmark size={23} /></span><h2>Takip ve başvurular</h2>
         <p>Kayıtlı ilanlarını ve başvuru aşamalarını tek listeden yönet.</p>

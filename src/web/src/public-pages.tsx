@@ -3,8 +3,9 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, Compass, GraduationCap, Layers3, Sparkles, Target } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, type Plan } from './api'
-import { HeroArtwork, SlowLoadingNotice } from './components'
-import { useAuth } from './auth'
+import { DemoBanner, HeroArtwork, SlowLoadingNotice } from './components'
+import { useAuth, useMembership } from './auth'
+import { DEMO_PLANS } from './demoData'
 
 const features = [
   { icon: BriefcaseBusiness, name: 'İlanlar tek listede', text: 'Özel sektör fırsatlarını ve kamu duyurularını orijinal bağlantıları ve son kontrol tarihleriyle incele.', color: 'blue' },
@@ -100,15 +101,18 @@ const periodSuffix: Record<string, string> = {
 }
 export function Pricing() {
   const { state } = useAuth()
+  const { isPaidMember, isCheckingMembership } = useMembership()
   const navigate = useNavigate()
   const [period, setPeriod] = useState<'monthly' | 'yearly' | 'one_time'>('monthly')
-  const plans = useQuery({ queryKey: ['plans'], queryFn: () => api<Plan[]>('/plans'), retry: false })
+  const plans = useQuery({ queryKey: ['plans'], queryFn: () => api<Plan[]>('/plans') })
   const checkout = useMutation({
     mutationFn: (planPriceId: string) => api<{ redirectUrl: string | null }>('/billing/checkout', {
       method: 'POST', body: JSON.stringify({ planPriceId, returnUrl: window.location.origin + '/panel/abonelik' }),
     }),
     onSuccess: data => { if (data.redirectUrl) window.location.assign(data.redirectUrl) },
   })
+  const showDemo = !isPaidMember && !isCheckingMembership && (plans.isError || (plans.isSuccess && !plans.data?.length))
+  const visiblePlans = plans.data?.length ? plans.data : (showDemo ? DEMO_PLANS : [])
   return <main className="page-wrap container">
     <div className="page-heading centered"><div className="kicker">ÜYELİK</div><h1>Kariyerine uygun paket</h1>
       <p>Türkiye şartlarına uygun erişilebilir fiyatlarla ihtiyacın olan etki düzeyini seç.</p></div>
@@ -121,22 +125,24 @@ export function Pricing() {
     </div>
     {checkout.isError && <div className="error-box" style={{ marginBottom: 18 }}>{checkout.error.message}</div>}
     <SlowLoadingNotice active={plans.isPending} />
+    {showDemo && <DemoBanner message="Şu anda canlı paket listesine ulaşılamadığı için inceleme amaçlı örnek paketler gösterilmektedir. Üyeliği olan kullanıcılar yalnızca canlı veriyi görür." onRetry={() => plans.refetch()} />}
     {plans.isPending ? <div className="skeleton-grid">{[1, 2, 3].map(n => <div className="skeleton" key={n} />)}</div> :
-      plans.isError ? <div className="notice"><p>Paket bilgileri şu anda alınamıyor. API bağlantısını kontrol edin.</p><button className="button secondary" onClick={() => plans.refetch()}>Tekrar dene</button></div> :
-      !plans.data?.length ? <div className="notice">Henüz etkin paket bulunmuyor.</div> :
-      <div className="pricing-grid">{plans.data.map(plan => {
+      plans.isError && !showDemo ? <div className="notice"><p>Paket bilgileri şu anda alınamıyor. Sunucu bağlantısını kontrol edin.</p><button className="button secondary" onClick={() => plans.refetch()}>Tekrar dene</button></div> :
+      !visiblePlans.length ? <div className="notice">Henüz etkin paket bulunmuyor.</div> :
+      <div className="pricing-grid">{visiblePlans.map(plan => {
         const meta = planMeta[plan.code]
         const activePrice = plan.prices.find(p => p.period === period) || plan.prices[0]
+        const isDemoPlan = plan.id.startsWith('demo-')
         return <article className={'price-card ' + (plan.code === 'professional' ? 'highlight' : '')} key={plan.id}>
           <span className="feature-icon blue"><Layers3 size={22} /></span>
-          {meta && <small className="muted" style={{ fontWeight: 700 }}>{meta.badge}</small>}
+          {meta && <small className="muted" style={{ fontWeight: 700 }}>{isDemoPlan ? `${meta.badge} · Örnek` : meta.badge}</small>}
           <h2>{plan.name}</h2>
           {meta && <p className="muted" style={{ fontSize: 14, marginTop: 4 }}>{meta.summary}</p>}
           <div className="price-line">{activePrice ? <div>
             <strong>{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: activePrice.currency }).format(activePrice.amount)}</strong> / {periodSuffix[activePrice.period] || activePrice.period}
             <div style={{ marginTop: 10 }}>
-              <button className="button primary full" disabled={checkout.isPending} onClick={() => state === 'member' ? checkout.mutate(activePrice.id) : navigate('/kayit')}>
-                {state === 'member' ? `${periodLabels[activePrice.period]?.split(' ')[0] || ''} seç ve başla` : 'Kayıt olup başla'} <ArrowRight size={15} />
+              <button className="button primary full" disabled={checkout.isPending || isDemoPlan} onClick={() => state === 'member' ? checkout.mutate(activePrice.id) : navigate('/kayit')}>
+                {isDemoPlan ? 'Örnek paket (API bekleniyor)' : state === 'member' ? `${periodLabels[activePrice.period]?.split(' ')[0] || ''} seç ve başla` : 'Kayıt olup başla'} <ArrowRight size={15} />
               </button>
             </div>
           </div> : <span>Fiyat henüz tanımlanmadı</span>}</div>

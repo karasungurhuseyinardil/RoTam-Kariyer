@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { api, refreshSession, setAccessToken } from './api'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, refreshSession, setAccessToken, type AccountSummary } from './api'
 
 type AuthState = 'loading' | 'guest' | 'member'
 type AuthContextValue = {
@@ -16,13 +16,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true
     const expire = () => {
-      setAccessToken(null); localStorage.removeItem('rotam-session'); query.clear(); setState('guest')
+      setAccessToken(null); localStorage.removeItem('rotam-session'); localStorage.removeItem('rotam-has-plan'); query.clear(); setState('guest')
     }
     window.addEventListener('rotam-session-expired', expire)
     if (localStorage.getItem('rotam-session')) {
       refreshSession().then(ok => {
         if (!active) return
-        if (!ok) localStorage.removeItem('rotam-session')
+        if (!ok) { localStorage.removeItem('rotam-session'); localStorage.removeItem('rotam-has-plan') }
         setState(ok ? 'member' : 'guest')
       })
     } else setState('guest')
@@ -40,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api('/auth/logout', { method: 'POST', headers: { 'X-Requested-With': 'RoTam' } }, false)
     } finally {
-      setAccessToken(null); localStorage.removeItem('rotam-session'); query.clear(); setState('guest')
+      setAccessToken(null); localStorage.removeItem('rotam-session'); localStorage.removeItem('rotam-has-plan'); query.clear(); setState('guest')
     }
   }
   return <AuthContext.Provider value={{ state, login, logout }}>{children}</AuthContext.Provider>
@@ -49,4 +49,21 @@ export function useAuth() {
   const context = useContext(AuthContext)
   if (!context) throw new Error('AuthProvider gerekli')
   return context
+}
+export function useMembership() {
+  const { state } = useAuth()
+  const account = useQuery({
+    queryKey: ['me', 'account'],
+    queryFn: async () => {
+      const data = await api<AccountSummary>('/me/account')
+      localStorage.setItem('rotam-has-plan', data.activePlan ? '1' : '0')
+      return data
+    },
+    enabled: state === 'member',
+  })
+  if (state === 'guest') return { isPaidMember: false, isCheckingMembership: false, account: null as AccountSummary | null }
+  if (state === 'loading') return { isPaidMember: localStorage.getItem('rotam-has-plan') === '1', isCheckingMembership: true, account: null as AccountSummary | null }
+  const rememberedPaid = localStorage.getItem('rotam-has-plan') === '1'
+  const isPaidMember = account.data ? !!account.data.activePlan : rememberedPaid
+  return { isPaidMember, isCheckingMembership: account.isPending, account: account.data ?? null }
 }
