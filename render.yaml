@@ -34,6 +34,9 @@ services:
       # Render free planı SMTP'yi engeller; Brevo HTTP API anahtarı kullanılır.
       - key: Email__Brevo__ApiKey
         sync: false
+      # İlk yönetici e-postası (doğrulandıktan sonra otomatik Admin rolü alır; Render Shell gerekmez)
+      - key: Admin__BootstrapEmail
+        sync: false
       - key: Jobs__Enabled
         value: "true"
       - key: Jobs__WorkerCount

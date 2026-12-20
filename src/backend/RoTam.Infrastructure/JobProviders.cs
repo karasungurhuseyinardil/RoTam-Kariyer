@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
+using Microsoft.Extensions.Configuration;
 using RoTam.Application;
 using RoTam.Domain;
 
@@ -220,5 +221,180 @@ public sealed class OfficialRssJobProvider(HttpClient client) : IJobSourceProvid
             }
         }
         return new SourceBatch(jobs, publicJobs);
+    }
+}
+
+/// <summary>
+/// Jobicy resmi açık API adaptörü (https://jobicy.com/api/v2/remote-jobs).
+/// Kimlik bilgisi gerektirmez; orijinal ilan bağlantısı korunur.
+/// </summary>
+public sealed class JobicyJobProvider(HttpClient client) : IJobSourceProvider
+{
+    public string Code => "jobicy";
+
+    public async Task<SourceBatch> FetchAsync(JobSource source, CancellationToken ct)
+    {
+        var url = !string.IsNullOrWhiteSpace(source.FeedUrl) && JobRules.IsAllowedUrl(source.FeedUrl, source.AllowedHost)
+            ? source.FeedUrl
+            : "https://jobicy.com/api/v2/remote-jobs?count=50";
+
+        if (!JobRules.IsAllowedUrl(url, source.AllowedHost))
+            throw new InvalidOperationException("Jobicy kaynak adresi izinli alan adıyla eşleşmiyor.");
+
+        using var response = await client.GetAsync(url, ct);
+        response.EnsureSuccessStatusCode();
+        using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        if (!doc.RootElement.TryGetProperty("jobs", out var jobsEl) || jobsEl.ValueKind != JsonValueKind.Array)
+            return new SourceBatch([], []);
+
+        var now = DateTimeOffset.UtcNow;
+        var list = new List<JobInput>();
+        foreach (var item in jobsEl.EnumerateArray().Take(50))
+        {
+            var jobUrl = item.TryGetProperty("url", out var u) ? u.GetString() : null;
+            if (!JobRules.IsAllowedUrl(jobUrl, source.AllowedHost)) continue;
+            var title = FeedSanitizer.PlainText(item.TryGetProperty("jobTitle", out var t) ? t.GetString() : "", 250);
+            var company = FeedSanitizer.PlainText(item.TryGetProperty("companyName", out var c) ? c.GetString() : "", 250);
+            if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(company)) continue;
+
+            var externalId = item.TryGetProperty("id", out var idEl) ? idEl.ToString() : FeedSanitizer.ShortId(jobUrl!);
+            var desc = FeedSanitizer.PlainText(item.TryGetProperty("jobDescription", out var d) ? d.GetString() : "");
+            if (string.IsNullOrWhiteSpace(desc)) desc = title;
+            var loc = item.TryGetProperty("jobGeo", out var l) && !string.IsNullOrWhiteSpace(l.GetString())
+                ? l.GetString()!.Trim() : "Uzaktan / Küresel";
+            var level = item.TryGetProperty("jobLevel", out var lv) ? lv.GetString()?.Trim() : null;
+            var empType = item.TryGetProperty("jobType", out var jt) && jt.ValueKind == JsonValueKind.Array
+                ? jt.EnumerateArray().FirstOrDefault().GetString()?.Trim() ?? "Tam zamanlı" : "Tam zamanlı";
+            var sector = item.TryGetProperty("jobIndustry", out var ind) && ind.ValueKind == JsonValueKind.Array
+                ? FeedSanitizer.PlainText(ind.EnumerateArray().FirstOrDefault().GetString(), 100) : null;
+            var published = item.TryGetProperty("pubDate", out var pd) && DateTimeOffset.TryParse(pd.GetString(), out var parsedDate)
+                ? parsedDate.ToUniversalTime() : now.AddHours(-1);
+            if (published > now) published = now;
+
+            list.Add(new JobInput(
+                source.Id, externalId[..Math.Min(externalId.Length, 200)],
+                title, company, desc, loc[..Math.Min(loc.Length, 250)], null,
+                empType[..Math.Min(empType.Length, 80)], "Uzaktan", level,
+                [], [], jobUrl!, published, now.AddDays(30), now, true, null,
+                string.IsNullOrWhiteSpace(sector) ? null : sector));
+        }
+        return new SourceBatch(list, []);
+    }
+}
+
+/// <summary>
+/// Himalayas resmi açık API adaptörü (https://himalayas.app/jobs/api).
+/// Kimlik bilgisi gerektirmez; maaş ve deneyim seviyesi bilgisini korur.
+/// </summary>
+public sealed class HimalayasJobProvider(HttpClient client) : IJobSourceProvider
+{
+    public string Code => "himalayas";
+
+    public async Task<SourceBatch> FetchAsync(JobSource source, CancellationToken ct)
+    {
+        var url = !string.IsNullOrWhiteSpace(source.FeedUrl) && JobRules.IsAllowedUrl(source.FeedUrl, source.AllowedHost)
+            ? source.FeedUrl
+            : "https://himalayas.app/jobs/api?limit=50";
+
+        if (!JobRules.IsAllowedUrl(url, source.AllowedHost))
+            throw new InvalidOperationException("Himalayas kaynak adresi izinli alan adıyla eşleşmiyor.");
+
+        using var response = await client.GetAsync(url, ct);
+        response.EnsureSuccessStatusCode();
+        using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        if (!doc.RootElement.TryGetProperty("jobs", out var jobsEl) || jobsEl.ValueKind != JsonValueKind.Array)
+            return new SourceBatch([], []);
+
+        var now = DateTimeOffset.UtcNow;
+        var list = new List<JobInput>();
+        foreach (var item in jobsEl.EnumerateArray().Take(50))
+        {
+            var jobUrl = item.TryGetProperty("applicationLink", out var u) ? u.GetString() : null;
+            if (!JobRules.IsAllowedUrl(jobUrl, source.AllowedHost)) continue;
+            var title = FeedSanitizer.PlainText(item.TryGetProperty("title", out var t) ? t.GetString() : "", 250);
+            var company = FeedSanitizer.PlainText(item.TryGetProperty("companyName", out var c) ? c.GetString() : "", 250);
+            if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(company)) continue;
+
+            var externalId = item.TryGetProperty("guid", out var g) && !string.IsNullOrWhiteSpace(g.GetString())
+                ? g.GetString()! : FeedSanitizer.ShortId(jobUrl!);
+            var desc = FeedSanitizer.PlainText(item.TryGetProperty("description", out var d) ? d.GetString() : "");
+            if (string.IsNullOrWhiteSpace(desc)) desc = title;
+            var locList = item.TryGetProperty("locationRestrictions", out var lr) && lr.ValueKind == JsonValueKind.Array
+                ? lr.EnumerateArray().Select(x => x.GetString()?.Trim()).Where(x => !string.IsNullOrWhiteSpace(x)).Take(3).ToArray()
+                : [];
+            var loc = locList.Length > 0 ? string.Join(", ", locList) : "Uzaktan / Küresel";
+            var categories = item.TryGetProperty("categories", out var cat) && cat.ValueKind == JsonValueKind.Array
+                ? cat.EnumerateArray().Select(x => x.GetString()?.Trim()).Where(x => !string.IsNullOrWhiteSpace(x) && x!.Length <= 80).Cast<string>().Take(10).ToArray()
+                : [];
+            var empType = item.TryGetProperty("employmentType", out var et) && !string.IsNullOrWhiteSpace(et.GetString())
+                ? et.GetString()!.Trim() : "Tam zamanlı";
+            var minSal = item.TryGetProperty("minSalary", out var mins) && mins.TryGetDecimal(out var minDec) && minDec >= 0 ? minDec : (decimal?)null;
+            var maxSal = item.TryGetProperty("maxSalary", out var maxs) && maxs.TryGetDecimal(out var maxDec) && maxDec >= 0 ? maxDec : (decimal?)null;
+            if (minSal > maxSal) maxSal = minSal;
+            var curr = item.TryGetProperty("currency", out var cr) ? cr.GetString() ?? "" : "";
+            string? salaryRange = minSal is not null || maxSal is not null
+                ? $"{minSal?.ToString("0") ?? "?"}-{maxSal?.ToString("0") ?? "?"} {curr}".Trim() : null;
+            var published = item.TryGetProperty("pubDate", out var pd) && pd.TryGetInt64(out var pubUnix)
+                ? DateTimeOffset.FromUnixTimeSeconds(pubUnix) : now.AddHours(-1);
+            if (published > now) published = now;
+            var deadline = item.TryGetProperty("expiryDate", out var ed) && ed.TryGetInt64(out var expUnix)
+                ? DateTimeOffset.FromUnixTimeSeconds(expUnix) : now.AddDays(30);
+            if (deadline <= published) deadline = now.AddDays(30);
+
+            list.Add(new JobInput(
+                source.Id, externalId[..Math.Min(externalId.Length, 200)],
+                title, company, desc, loc[..Math.Min(loc.Length, 250)], salaryRange,
+                empType[..Math.Min(empType.Length, 80)], "Uzaktan", null,
+                categories, [], jobUrl!, published, deadline, now, true, null,
+                categories.FirstOrDefault(), minSal, maxSal));
+        }
+        return new SourceBatch(list, []);
+    }
+}
+
+/// <summary>
+/// LinkedIn resmi iş ortağı API entegrasyon adaptörü (izinsiz scraping yapmaz).
+/// Etkinleşmesi için Providers:LinkedIn:AccessToken ve Providers:LinkedIn:ApiBaseUrl gerekir.
+/// </summary>
+public sealed class LinkedInJobProvider(IConfiguration config) : IJobSourceProvider
+{
+    public string Code => "linkedin";
+    public Task<SourceBatch> FetchAsync(JobSource source, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(config["Providers:LinkedIn:AccessToken"])
+            || string.IsNullOrWhiteSpace(config["Providers:LinkedIn:ApiBaseUrl"]))
+            throw new InvalidOperationException("LinkedIn resmi API kimlik bilgileri (Providers:LinkedIn:AccessToken) yapılandırılmadı.");
+        throw new NotSupportedException("LinkedIn Partner API uç eşlemesi kurumsal onay sonrası etkinleştirilir.");
+    }
+}
+
+/// <summary>
+/// İŞKUR resmi veri paylaşımı / API entegrasyon adaptörü (izinsiz scraping yapmaz).
+/// Etkinleşmesi için Providers:Iskur:ApiKey ve Providers:Iskur:ApiBaseUrl gerekir.
+/// </summary>
+public sealed class IskurJobProvider(IConfiguration config) : IJobSourceProvider
+{
+    public string Code => "iskur";
+    public Task<SourceBatch> FetchAsync(JobSource source, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(config["Providers:Iskur:ApiKey"])
+            || string.IsNullOrWhiteSpace(config["Providers:Iskur:ApiBaseUrl"]))
+            throw new InvalidOperationException("İŞKUR resmi API kimlik bilgileri (Providers:Iskur:ApiKey) yapılandırılmadı.");
+        throw new NotSupportedException("İŞKUR kurumlar arası servis erişimi onay sonrası etkinleştirilir.");
+    }
+}
+
+/// <summary>
+/// Kariyer.net / özel kariyer portalı resmi API entegrasyon adaptörü (izinsiz scraping yapmaz).
+/// </summary>
+public sealed class KariyerNetJobProvider(IConfiguration config) : IJobSourceProvider
+{
+    public string Code => "kariyer-net";
+    public Task<SourceBatch> FetchAsync(JobSource source, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(config["Providers:KariyerNet:ApiKey"])
+            || string.IsNullOrWhiteSpace(config["Providers:KariyerNet:ApiBaseUrl"]))
+            throw new InvalidOperationException("Kariyer.net resmi API kimlik bilgileri (Providers:KariyerNet:ApiKey) yapılandırılmadı.");
+        throw new NotSupportedException("Kariyer.net iş ortağı API erişimi onay sonrası etkinleştirilir.");
     }
 }

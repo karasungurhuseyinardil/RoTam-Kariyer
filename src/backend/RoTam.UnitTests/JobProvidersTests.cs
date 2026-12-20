@@ -140,4 +140,76 @@ public sealed class JobProvidersTests
         Assert.Equal("Uzaktan", job.WorkModel);
         Assert.Equal("TypeScript & React", job.Description);
     }
+
+    [Fact]
+    public async Task JobicyAndHimalayasProvidersParseListings()
+    {
+        var jobicyJson = """
+        {
+          "jobs": [
+            {
+              "id": 500,
+              "url": "https://jobicy.com/jobs/500-cloud-engineer",
+              "jobTitle": "Cloud Engineer",
+              "companyName": "SkyOps",
+              "jobIndustry": ["DevOps"],
+              "jobType": ["Full-Time"],
+              "jobGeo": "Europe",
+              "jobLevel": "Senior",
+              "jobDescription": "<p>Kubernetes &amp; Terraform</p>",
+              "pubDate": "2026-12-19T12:00:00+00:00"
+            }
+          ]
+        }
+        """;
+        var jobicySource = new JobSource { Id = Guid.NewGuid(), Code = "jobicy", Name = "Jobicy", AllowedHost = "jobicy.com", Mode = JobSourceMode.AuthorizedApi, IsEnabled = true };
+        var jobicy = new JobicyJobProvider(new HttpClient(new StubHandler(jobicyJson)));
+        var jobicyBatch = await jobicy.FetchAsync(jobicySource, CancellationToken.None);
+        var j = Assert.Single(jobicyBatch.Jobs);
+        Assert.Equal("500", j.ExternalId);
+        Assert.Equal("Kubernetes & Terraform", j.Description);
+        Assert.Equal("DevOps", j.Sector);
+
+        var himalayasJson = """
+        {
+          "jobs": [
+            {
+              "guid": "him-1",
+              "applicationLink": "https://himalayas.app/companies/acme/jobs/backend",
+              "title": "Backend Developer",
+              "companyName": "Acme",
+              "description": "<p>Go &amp; Postgres</p>",
+              "locationRestrictions": ["Turkey", "Europe"],
+              "categories": ["Engineering", "Backend"],
+              "employmentType": "Full Time",
+              "minSalary": 50000,
+              "maxSalary": 70000,
+              "currency": "USD",
+              "pubDate": 1766000000,
+              "expiryDate": 1800000000
+            }
+          ]
+        }
+        """;
+        var himalayasSource = new JobSource { Id = Guid.NewGuid(), Code = "himalayas", Name = "Himalayas", AllowedHost = "himalayas.app", Mode = JobSourceMode.AuthorizedApi, IsEnabled = true };
+        var himalayas = new HimalayasJobProvider(new HttpClient(new StubHandler(himalayasJson)));
+        var himBatch = await himalayas.FetchAsync(himalayasSource, CancellationToken.None);
+        var h = Assert.Single(himBatch.Jobs);
+        Assert.Equal("him-1", h.ExternalId);
+        Assert.Equal("50000-70000 USD", h.SalaryRange);
+        Assert.Equal("Turkey, Europe", h.Location);
+    }
+
+    [Fact]
+    public async Task CredentialGatedPartnerProvidersThrowWhenUnconfigured()
+    {
+        var emptyConfig = new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build();
+        var linkedin = new LinkedInJobProvider(emptyConfig);
+        var iskur = new IskurJobProvider(emptyConfig);
+        var kariyernet = new KariyerNetJobProvider(emptyConfig);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => linkedin.FetchAsync(new JobSource { Code = "linkedin" }, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => iskur.FetchAsync(new JobSource { Code = "iskur" }, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => kariyernet.FetchAsync(new JobSource { Code = "kariyer-net" }, CancellationToken.None));
+    }
 }

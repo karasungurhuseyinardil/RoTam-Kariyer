@@ -289,6 +289,61 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 TargetKind = JobKind.Public,
                 Mode = JobSourceMode.AuthorizedApi,
                 IsEnabled = false
+            },
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000004"),
+                Code = "jobicy",
+                Name = "Jobicy Uzaktan İlanlar",
+                AllowedHost = "jobicy.com",
+                FeedUrl = (string?)"https://jobicy.com/api/v2/remote-jobs?count=50",
+                TargetKind = JobKind.Private,
+                Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = true
+            },
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000005"),
+                Code = "himalayas",
+                Name = "Himalayas Teknoloji İlanları",
+                AllowedHost = "himalayas.app",
+                FeedUrl = (string?)"https://himalayas.app/jobs/api?limit=50",
+                TargetKind = JobKind.Private,
+                Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = true
+            },
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000006"),
+                Code = "linkedin",
+                Name = "LinkedIn İş İlanları (Resmi Partner API)",
+                AllowedHost = "www.linkedin.com",
+                FeedUrl = (string?)null,
+                TargetKind = JobKind.Private,
+                Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = false
+            },
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000007"),
+                Code = "iskur",
+                Name = "İŞKUR İş İlanları (Kurumsal API)",
+                AllowedHost = "www.iskur.gov.tr",
+                FeedUrl = (string?)null,
+                TargetKind = JobKind.Private,
+                Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = false
+            },
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000008"),
+                Code = "kariyer-net",
+                Name = "Kariyer.net (İş Ortağı API)",
+                AllowedHost = "www.kariyer.net",
+                FeedUrl = (string?)null,
+                TargetKind = JobKind.Private,
+                Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = false
             });
     }
 }

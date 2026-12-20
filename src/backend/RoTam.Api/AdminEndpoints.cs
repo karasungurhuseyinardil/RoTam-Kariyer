@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Hangfire;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
@@ -7,6 +8,7 @@ using RoTam.Domain;
 using RoTam.Infrastructure;
 
 public sealed record LockUserInput(bool Locked);
+public sealed record AdminRoleInput(bool IsAdmin);
 public sealed record PlanPriceCreateInput(string Period, decimal Amount, string Currency, bool IsActive);
 public sealed record PlanPriceUpdateInput(decimal Amount, string Currency, bool IsActive);
 public sealed record PlanFeatureItem(string Feature, int? MonthlyQuota);
@@ -51,7 +53,7 @@ public static class AdminEndpoints
             });
         });
 
-        admin.MapGet("/users", async (CareerDbContext db, string? q, int? page, CancellationToken ct) =>
+        admin.MapGet("/users", async (CareerDbContext db, UserManager<AppUser> users, string? q, int? page, CancellationToken ct) =>
         {
             var p = Math.Max(1, page ?? 1);
             var query = db.Users.AsNoTracking();
@@ -61,15 +63,46 @@ public static class AdminEndpoints
                 query = query.Where(u => u.NormalizedEmail != null && u.NormalizedEmail.Contains(term));
             }
             var total = await query.CountAsync(ct);
-            var rows = await query.OrderBy(u => u.Email).Skip((p - 1) * 20).Take(20)
-                .Select(u => new
-                {
-                    u.Id, u.Email, u.EmailConfirmed,
-                    locked = u.LockoutEnd != null && u.LockoutEnd > DateTimeOffset.UtcNow,
-                    activeSubscription = db.Subscriptions.Where(s => s.UserId == u.Id && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled) && s.EndDate > DateTime.UtcNow)
-                        .Select(s => s.Status.ToString()).FirstOrDefault()
-                }).ToListAsync(ct);
+            var raw = await query.OrderBy(u => u.Email).Skip((p - 1) * 20).Take(20).ToListAsync(ct);
+            var ids = raw.Select(u => u.Id).ToArray();
+            var activeSubs = await db.Subscriptions.AsNoTracking()
+                .Where(s => ids.Contains(s.UserId) && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled) && s.EndDate > DateTime.UtcNow)
+                .Select(s => new { s.UserId, Status = s.Status.ToString() })
+                .ToListAsync(ct);
+            var adminIds = (await users.GetUsersInRoleAsync("Admin")).Select(u => u.Id).ToHashSet();
+
+            var rows = raw.Select(u => new
+            {
+                u.Id, u.Email, u.EmailConfirmed,
+                locked = u.LockoutEnd != null && u.LockoutEnd > DateTimeOffset.UtcNow,
+                isAdmin = adminIds.Contains(u.Id),
+                activeSubscription = activeSubs.FirstOrDefault(s => s.UserId == u.Id)?.Status
+            }).ToList();
             return Results.Ok(new { items = rows, total, page = p, size = 20 });
+        });
+
+        admin.MapPost("/users/{id:guid}/admin-role", async (Guid id, AdminRoleInput input, ClaimsPrincipal actor, UserManager<AppUser> users, RoleManager<IdentityRole<Guid>> roles, CareerDbContext db, CancellationToken ct) =>
+        {
+            if (id == actor.UserId() && !input.IsAdmin) return Problem(400, "Kendi yönetici yetkinizi kaldıramazsınız.");
+            var target = await users.FindByIdAsync(id.ToString());
+            if (target is null) return Results.NotFound();
+            if (!await users.IsEmailConfirmedAsync(target)) return Problem(400, "Yalnızca e-postası doğrulanmış kullanıcılara yönetici rolü verilebilir.");
+            if (!await roles.RoleExistsAsync("Admin")) await roles.CreateAsync(new IdentityRole<Guid>("Admin"));
+            if (input.IsAdmin && !await users.IsInRoleAsync(target, "Admin")) await users.AddToRoleAsync(target, "Admin");
+            if (!input.IsAdmin && await users.IsInRoleAsync(target, "Admin")) await users.RemoveFromRoleAsync(target, "Admin");
+            AddAudit(db, actor, input.IsAdmin ? "AdminRoleGranted" : "AdminRoleRevoked", "User", id.ToString(), $"Yönetici rolü {(input.IsAdmin ? "verildi" : "kaldırıldı")}.");
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
+        admin.MapPost("/sources/sync-all", async (CareerDbContext db, Hangfire.IBackgroundJobClient jobs, IConfiguration config, CancellationToken ct) =>
+        {
+            if (!config.GetValue("Jobs:Enabled", true)) return Problem(503, "Arka plan işleyicisi etkin değil.");
+            var ids = await db.JobSources.AsNoTracking()
+                .Where(s => s.IsEnabled && s.Mode == JobSourceMode.AuthorizedApi)
+                .Select(s => s.Id).ToListAsync(ct);
+            foreach (var id in ids) jobs.Enqueue<JobSyncWorker>(w => w.Run(id, CancellationToken.None));
+            return Results.Accepted(value: new { queued = ids.Count });
         });
 
         admin.MapPost("/users/{id:guid}/lockout", async (Guid id, LockUserInput input, ClaimsPrincipal actor, UserManager<AppUser> users, CareerDbContext db, CancellationToken ct) =>

@@ -177,11 +177,21 @@ public static class AuthEndpoints
             }
             return Results.Accepted();
         });
-        auth.MapPost("/verify-email", async (EmailToken input, UserManager<AppUser> users) =>
+        auth.MapPost("/verify-email", async (EmailToken input, UserManager<AppUser> users, RoleManager<IdentityRole<Guid>> roles, IConfiguration config) =>
         {
             var user = await users.FindByEmailAsync(input.Email);
             if (user is null) return Results.BadRequest();
             var result = await users.ConfirmEmailAsync(user, input.Token);
+            if (result.Succeeded)
+            {
+                var bootstrap = config["Admin:BootstrapEmail"];
+                if (!string.IsNullOrWhiteSpace(bootstrap)
+                    && string.Equals(user.Email, bootstrap.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!await roles.RoleExistsAsync("Admin")) await roles.CreateAsync(new IdentityRole<Guid>("Admin"));
+                    if (!await users.IsInRoleAsync(user, "Admin")) await users.AddToRoleAsync(user, "Admin");
+                }
+            }
             return result.Succeeded ? Results.Ok() : Results.BadRequest();
         });
         auth.MapPost("/resend-verification", async (EmailInput input, UserManager<AppUser> users, VerificationMailer mail) =>

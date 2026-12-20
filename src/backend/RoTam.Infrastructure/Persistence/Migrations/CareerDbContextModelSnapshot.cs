@@ -714,6 +714,58 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             Mode = "AuthorizedApi",
                             Name = "Resmî Gazete Personel Duyuruları (RSS)",
                             TargetKind = "Public"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000004"),
+                            AllowedHost = "jobicy.com",
+                            Code = "jobicy",
+                            FeedUrl = "https://jobicy.com/api/v2/remote-jobs?count=50",
+                            IsEnabled = true,
+                            Mode = "AuthorizedApi",
+                            Name = "Jobicy Uzaktan İlanlar",
+                            TargetKind = "Private"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000005"),
+                            AllowedHost = "himalayas.app",
+                            Code = "himalayas",
+                            FeedUrl = "https://himalayas.app/jobs/api?limit=50",
+                            IsEnabled = true,
+                            Mode = "AuthorizedApi",
+                            Name = "Himalayas Teknoloji İlanları",
+                            TargetKind = "Private"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000006"),
+                            AllowedHost = "www.linkedin.com",
+                            Code = "linkedin",
+                            IsEnabled = false,
+                            Mode = "AuthorizedApi",
+                            Name = "LinkedIn İş İlanları (Resmi Partner API)",
+                            TargetKind = "Private"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000007"),
+                            AllowedHost = "www.iskur.gov.tr",
+                            Code = "iskur",
+                            IsEnabled = false,
+                            Mode = "AuthorizedApi",
+                            Name = "İŞKUR İş İlanları (Kurumsal API)",
+                            TargetKind = "Private"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000008"),
+                            AllowedHost = "www.kariyer.net",
+                            Code = "kariyer-net",
+                            IsEnabled = false,
+                            Mode = "AuthorizedApi",
+                            Name = "Kariyer.net (İş Ortağı API)",
+                            TargetKind = "Private"
                         });
                 });
 

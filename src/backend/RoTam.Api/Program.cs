@@ -58,6 +58,23 @@ builder.Services.AddHttpClient<OfficialRssJobProvider>(c =>
     c.DefaultRequestHeaders.UserAgent.ParseAdd("RoTamKariyerBot/1.0");
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<IJobSourceProvider>(sp => sp.GetRequiredService<OfficialRssJobProvider>());
+builder.Services.AddHttpClient<JobicyJobProvider>(c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(30);
+    c.MaxResponseContentBufferSize = 4 * 1024 * 1024;
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("RoTamKariyerBot/1.0");
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<IJobSourceProvider>(sp => sp.GetRequiredService<JobicyJobProvider>());
+builder.Services.AddHttpClient<HimalayasJobProvider>(c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(30);
+    c.MaxResponseContentBufferSize = 4 * 1024 * 1024;
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("RoTamKariyerBot/1.0");
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<IJobSourceProvider>(sp => sp.GetRequiredService<HimalayasJobProvider>());
+builder.Services.AddScoped<IJobSourceProvider, LinkedInJobProvider>();
+builder.Services.AddScoped<IJobSourceProvider, IskurJobProvider>();
+builder.Services.AddScoped<IJobSourceProvider, KariyerNetJobProvider>();
 builder.Services.AddHttpClient<OpenAiProvider>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(60);
@@ -179,6 +196,19 @@ if (builder.Configuration.GetValue("Database:MigrateOnStartup", false))
 {
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<CareerDbContext>().Database.MigrateAsync();
+}
+var bootstrapAdminEmail = builder.Configuration["Admin:BootstrapEmail"];
+if (!string.IsNullOrWhiteSpace(bootstrapAdminEmail))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+    var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+    var candidate = await users.FindByEmailAsync(bootstrapAdminEmail.Trim());
+    if (candidate is not null && await users.IsEmailConfirmedAsync(candidate))
+    {
+        if (!await roles.RoleExistsAsync("Admin")) await roles.CreateAsync(new IdentityRole<Guid>("Admin"));
+        if (!await users.IsInRoleAsync(candidate, "Admin")) await users.AddToRoleAsync(candidate, "Admin");
+    }
 }
 if (args.Length > 0 && args[0] == "--provision-admin")
 {

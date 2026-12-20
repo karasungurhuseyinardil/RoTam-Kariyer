@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, Bell, BriefcaseBusiness, CheckCircle2, CreditCard, Database, LayoutDashboard, Lock, Plus, RefreshCw, ShieldCheck, Sliders, Users } from 'lucide-react'
+import { Activity, Bell, BriefcaseBusiness, CheckCircle2, CreditCard, Database, LayoutDashboard, Lock, Menu, Plus, RefreshCw, ShieldCheck, Sliders, Users, X } from 'lucide-react'
 import { Link, NavLink, Navigate, Outlet } from 'react-router-dom'
 import { api, type AccountSummary } from '../../api'
 import { ThemeToggle } from '../../components'
@@ -9,7 +9,7 @@ type DashboardStats = {
   users: number; activeSubscriptions: number; activePrivateJobs: number; activePublicJobs: number
   enabledSources: number; aiRequestsThisMonth: number; failedPayments: number; uncertainWhatsApp: number
 }
-type AdminUser = { id: string; email: string; emailConfirmed: boolean; locked: boolean; activeSubscription: string | null }
+type AdminUser = { id: string; email: string; emailConfirmed: boolean; locked: boolean; isAdmin?: boolean; activeSubscription: string | null }
 type AdminPlan = {
   id: string; code: string; name: string; isActive: boolean
   prices: { id: string; period: string; amount: number; currency: string; isActive: boolean }[]
@@ -27,6 +27,7 @@ export function AdminGuard() {
 }
 
 function AdminLayout() {
+  const [menu, setMenu] = useState(false)
   const links = [
     { to: '/admin', label: 'Özet', icon: LayoutDashboard, end: true },
     { to: '/admin/kullanicilar', label: 'Kullanıcılar', icon: Users },
@@ -35,14 +36,14 @@ function AdminLayout() {
     { to: '/admin/yapilandirma', label: 'AI, Eşleştirme & Loglar', icon: Sliders },
   ]
   return <div className="member-shell">
-    <aside className="member-sidebar">
-      <div className="sidebar-brand" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+    <aside className={'member-sidebar ' + (menu ? 'expanded' : '')}>
+      <div className="sidebar-brand">
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><ShieldCheck size={22} /> <strong>RoTam Admin</strong></span>
-        <ThemeToggle />
+        <div className="inline-actions"><ThemeToggle /><button className="menu-toggle" onClick={() => setMenu(!menu)} aria-label="Menü">{menu ? <X /> : <Menu />}</button></div>
       </div>
       <div className="sidebar-content">
         <div className="sidebar-label">YÖNETİM</div>
-        <nav className="member-nav">{links.map(({ to, label, icon: Icon, end }) =>
+        <nav className="member-nav" onClick={() => setMenu(false)}>{links.map(({ to, label, icon: Icon, end }) =>
           <NavLink end={end} key={to} to={to}><Icon size={19} /> {label}</NavLink>)}</nav>
         <div className="sidebar-label">GEÇİŞ</div>
         <nav className="member-nav"><Link to="/panel">Üye paneline dön</Link></nav>
@@ -88,17 +89,27 @@ export function AdminUsersPage() {
     mutationFn: ({ id, locked }: { id: string; locked: boolean }) => api(`/admin/users/${id}/lockout`, { method: 'POST', body: JSON.stringify({ locked }) }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['admin', 'users'] }),
   })
+  const toggleAdmin = useMutation({
+    mutationFn: ({ id, isAdmin }: { id: string; isAdmin: boolean }) => api(`/admin/users/${id}/admin-role`, { method: 'POST', body: JSON.stringify({ isAdmin }) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['admin', 'users'] }),
+  })
   return <>
     <div className="member-heading"><div className="kicker">KULLANICILAR</div><h1>Kullanıcı yönetimi</h1></div>
     <div className="profile-form form-stack">
       <input placeholder="E-posta ile ara..." value={q} onChange={e => setQ(e.target.value)} />
+      {(toggleLock.isError || toggleAdmin.isError) && <div className="error-box">{(toggleLock.error || toggleAdmin.error)?.message}</div>}
       {users.isPending ? <div className="skeleton small" /> : users.isError ? <div className="error-box">{users.error.message}</div> :
         users.data.items.map(u => <div className="history-row" key={u.id}>
-          <strong>{u.email}</strong>
+          <strong>{u.email} {u.isAdmin && <span className="job-source">Admin</span>}</strong>
           <span>{u.emailConfirmed ? 'Doğrulandı' : 'Bekliyor'} · {u.activeSubscription || 'Üyelik yok'}</span>
-          <button className="button secondary" disabled={toggleLock.isPending} onClick={() => toggleLock.mutate({ id: u.id, locked: !u.locked })}>
-            <Lock size={15} /> {u.locked ? 'Kilidi kaldır' : 'Kilitle'}
-          </button>
+          <div className="inline-actions">
+            <button className="button secondary" disabled={toggleAdmin.isPending || !u.emailConfirmed} onClick={() => toggleAdmin.mutate({ id: u.id, isAdmin: !u.isAdmin })}>
+              <ShieldCheck size={15} /> {u.isAdmin ? 'Admin al' : 'Admin yap'}
+            </button>
+            <button className="button secondary" disabled={toggleLock.isPending} onClick={() => toggleLock.mutate({ id: u.id, locked: !u.locked })}>
+              <Lock size={15} /> {u.locked ? 'Kilidi kaldır' : 'Kilitle'}
+            </button>
+          </div>
         </div>)}
     </div>
   </>
@@ -191,6 +202,14 @@ export function AdminJobsPage() {
   })
   const syncSource = useMutation({
     mutationFn: (id: string) => api(`/admin/sources/${id}/sync`, { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['admin', 'sources'] }),
+  })
+  const syncAll = useMutation({
+    mutationFn: () => api<{ queued: number }>('/admin/sources/sync-all', { method: 'POST' }),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ['admin', 'sources'] })
+      client.invalidateQueries({ queryKey: ['admin', 'jobs'] })
+    },
   })
   const toggleJob = useMutation({
     mutationFn: ({ kind, id, isActive }: { kind: 'jobs' | 'public-jobs'; id: string; isActive: boolean }) =>
@@ -259,7 +278,14 @@ export function AdminJobsPage() {
     <div className="member-heading"><div className="kicker">KAYNAKLAR VE İLANLAR</div><h1>İlan ve kaynak yönetimi</h1></div>
     <div className="form-stack">
       <section className="profile-form form-stack">
-        <h2><Database size={18} /> İlan kaynakları</h2>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <h2><Database size={18} /> İlan kaynakları</h2>
+          <button className="button secondary" disabled={syncAll.isPending} onClick={() => syncAll.mutate()}>
+            <RefreshCw size={15} /> Tüm etkin kaynakları şimdi çek
+          </button>
+        </div>
+        {syncAll.isSuccess && <div className="success-box"><CheckCircle2 size={17} /> {syncAll.data.queued} etkin kaynak senkronizasyon kuyruğuna alındı.</div>}
+        {syncSource.isSuccess && <div className="success-box"><CheckCircle2 size={17} /> Kaynak senkronizasyon kuyruğuna alındı.</div>}
         {sources.data?.map(s => <div className="history-row" key={s.id}>
           <strong>{s.name} ({s.code})</strong>
           <span>{s.allowedHost} · {s.targetKind} · {s.mode} · {s.lastSyncStatus || 'Beklemede'}</span>
