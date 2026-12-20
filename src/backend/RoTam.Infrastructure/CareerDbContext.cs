@@ -59,6 +59,8 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
         model.Entity<SubscriptionPlan>().Property(x => x.Code).HasMaxLength(50);
         model.Entity<SubscriptionPlan>().Property(x => x.Name).HasMaxLength(100);
         model.Entity<PlanFeature>().HasKey(x => new { x.PlanId, x.Feature });
+        model.Entity<SubscriptionPlan>().HasMany(x => x.Features).WithOne().HasForeignKey(x => x.PlanId);
+        model.Entity<SubscriptionPlan>().HasMany(x => x.Prices).WithOne().HasForeignKey(x => x.PlanId);
         model.Entity<PlanFeature>().Property(x => x.Feature).HasMaxLength(100);
         model.Entity<PlanPrice>().Property(x => x.Amount).HasPrecision(18, 2);
         model.Entity<PlanPrice>().HasIndex(x => new { x.PlanId, x.Period }).IsUnique();

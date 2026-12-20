@@ -920,12 +920,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                     b.Property<int?>("MonthlyQuota")
                         .HasColumnType("integer");
 
-                    b.Property<Guid?>("SubscriptionPlanId")
-                        .HasColumnType("uuid");
-
                     b.HasKey("PlanId", "Feature");
-
-                    b.HasIndex("SubscriptionPlanId");
 
                     b.ToTable("Features");
 
@@ -1086,12 +1081,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("PlanId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("SubscriptionPlanId")
-                        .HasColumnType("uuid");
-
                     b.HasKey("Id");
-
-                    b.HasIndex("SubscriptionPlanId");
 
                     b.HasIndex("PlanId", "Period")
                         .IsUnique();
@@ -1954,14 +1944,18 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("RoTam.Domain.SubscriptionPlan", null)
                         .WithMany("Features")
-                        .HasForeignKey("SubscriptionPlanId");
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RoTam.Domain.PlanPrice", b =>
                 {
                     b.HasOne("RoTam.Domain.SubscriptionPlan", null)
                         .WithMany("Prices")
-                        .HasForeignKey("SubscriptionPlanId");
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RoTam.Domain.ProfileAnalysis", b =>
