@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, Bell, BriefcaseBusiness, CheckCircle2, CreditCard, Database, LayoutDashboard, Lock, Plus, RefreshCw, ShieldCheck, Sliders, Users } from 'lucide-react'
 import { Link, NavLink, Navigate, Outlet } from 'react-router-dom'
 import { api, type AccountSummary } from '../../api'
+import { ThemeToggle } from '../../components'
 
 type DashboardStats = {
   users: number; activeSubscriptions: number; activePrivateJobs: number; activePublicJobs: number
@@ -35,7 +36,10 @@ function AdminLayout() {
   ]
   return <div className="member-shell">
     <aside className="member-sidebar">
-      <div className="sidebar-brand"><ShieldCheck size={22} /> <strong>RoTam Admin</strong></div>
+      <div className="sidebar-brand" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><ShieldCheck size={22} /> <strong>RoTam Admin</strong></span>
+        <ThemeToggle />
+      </div>
       <div className="sidebar-content">
         <div className="sidebar-label">YÖNETİM</div>
         <nav className="member-nav">{links.map(({ to, label, icon: Icon, end }) =>

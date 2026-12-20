@@ -108,14 +108,16 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                                     children: msgs.map((m) {
                                       final row = asMap(m);
                                       final own = row['role'] == 'user';
+                                      final scheme = Theme.of(context).colorScheme;
                                       return Align(
                                         alignment: own ? Alignment.centerRight : Alignment.centerLeft,
                                         child: Card(
-                                          color: own ? const Color(0xFFEAF1FF) : Colors.white,
+                                          color: own ? scheme.primaryContainer : scheme.surfaceContainerHighest,
                                           margin: const EdgeInsets.only(bottom: 8),
                                           child: Padding(
                                             padding: const EdgeInsets.all(12),
-                                            child: Text(row['content']?.toString() ?? ''),
+                                            child: Text(row['content']?.toString() ?? '',
+                                              style: TextStyle(color: own ? scheme.onPrimaryContainer : scheme.onSurface)),
                                           ),
                                         ),
                                       );

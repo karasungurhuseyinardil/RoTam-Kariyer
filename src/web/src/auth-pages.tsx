@@ -13,9 +13,8 @@ const credentials = z.object({ email, password })
 type Credentials = z.infer<typeof credentials>
 function AuthFrame({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return <main className="auth-layout container">
-    <div className="auth-aside"><span className="aside-mark"><Compass size={34} /></span><div className="kicker">ROTAM KARİYER</div>
-      <h2>Kariyer yolculuğun burada başlıyor.</h2><p>Profilini oluştur, hedeflerini belirle ve kariyer rotanı yönet.</p>
-      <div className="aside-decoration" aria-hidden="true"><i /><i /><i /></div>
+    <div className="auth-aside"><span className="aside-mark"><Compass size={30} /></span><div className="kicker">ROTAM KARİYER</div>
+      <h2>Kamu ve özel sektör tek hesapta.</h2><p>Hesabını doğruladıktan sonra profilini oluşturabilir, ilanları kaydedip başvurularını takip edebilirsin.</p>
     </div>
     <section className="auth-card"><h1>{title}</h1><p className="muted">{subtitle}</p>{children}</section>
   </main>

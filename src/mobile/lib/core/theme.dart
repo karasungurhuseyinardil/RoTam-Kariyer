@@ -20,6 +20,15 @@ abstract final class RoTamTheme {
         side: const BorderSide(color: Color(0xFFE5EAF1))),
     ),
   );
-  static ThemeData get dark => ThemeData(useMaterial3: true,
-    colorScheme: ColorScheme.fromSeed(seedColor: blue, brightness: Brightness.dark));
+  static ThemeData get dark => ThemeData(
+    useMaterial3: true,
+    colorScheme: ColorScheme.fromSeed(seedColor: blue, primary: const Color(0xFF5889F7), secondary: const Color(0xFF34C2B2), brightness: Brightness.dark),
+    scaffoldBackgroundColor: const Color(0xFF0B111C),
+    appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF0B111C), foregroundColor: Color(0xFFF1F5FA)),
+    cardTheme: CardThemeData(
+      color: const Color(0xFF121B2B), elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Color(0xFF243248))),
+    ),
+  );
 }

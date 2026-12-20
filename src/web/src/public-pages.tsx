@@ -7,9 +7,9 @@ import { HeroArtwork, SlowLoadingNotice } from './components'
 import { useAuth } from './auth'
 
 const features = [
-  { icon: BriefcaseBusiness, name: 'İlan keşfi', text: 'Kamu ve özel sektör fırsatlarını tek bir kariyer yolculuğunda keşfet.', color: 'blue' },
-  { icon: GraduationCap, name: 'KPSS rehberi', text: 'Kamu ilanlarının koşullarını ve nitelik kodlarını profilinle değerlendir.', color: 'teal' },
-  { icon: Sparkles, name: 'RoTam AI', text: 'Kariyer hedeflerin için kişiselleştirilmiş öneriler ve gelişim desteği al.', color: 'purple' },
+  { icon: BriefcaseBusiness, name: 'İlanlar tek listede', text: 'Özel sektör fırsatlarını ve kamu duyurularını orijinal bağlantıları ve son kontrol tarihleriyle incele.', color: 'blue' },
+  { icon: GraduationCap, name: 'KPSS koşul kontrolü', text: 'Puan türün, öğrenim düzeyin ve nitelik kodlarınla hangi kadrolara başvurabileceğini kılavuz karmaşası olmadan gör.', color: 'teal' },
+  { icon: Sparkles, name: 'RoTam AI desteği', text: 'CV veya profilindeki eksikleri fark et, ilanlara neden uyduğunu gör ve başvurularını düzenli takip et.', color: 'purple' },
 ]
 export function Home() {
   const { state } = useAuth()
@@ -17,35 +17,54 @@ export function Home() {
     <section className="hero">
       <div className="container hero-grid">
         <div className="hero-copy">
-          <div className="eyebrow"><span className="eyebrow-dot" /> YAPAY ZEKÂ DESTEKLİ KARİYER PLATFORMU</div>
-          <h1>Kariyerinin rotasını <span>birlikte çizelim.</span></h1>
-          <p>Kamu ve özel sektör fırsatlarını keşfet, profilinle uyumunu gör ve kariyer hedeflerine RoTam AI ile yön ver.</p>
+          <div className="eyebrow">Türkiye iş piyasası için</div>
+          <h1>Kamu ve özel sektör işlerini <span>tek yerden takip et.</span></h1>
+          <p>KPSS puanına uygun kadroları gör, özel sektör ilanlarını profilinle karşılaştır ve başvurularını dağınık notlar yerine tek panelden yönet.</p>
           <div className="hero-actions">
-            <Link className="button primary large" to={state === 'member' ? '/panel' : '/kayit'}>{state === 'member' ? 'Çalışma alanıma git' : 'Hesap oluştur'} <ArrowRight size={19} /></Link>
-            <Link className="button secondary large" to="/#nasil-calisir">Nasıl çalışır?</Link>
+            <Link className="button primary large" to={state === 'member' ? '/panel' : '/kayit'}>{state === 'member' ? 'Panelime geç' : 'Ücretsiz hesap aç'} <ArrowRight size={18} /></Link>
+            <Link className="button secondary large" to="/ilanlar">İlanlara göz at</Link>
           </div>
-          <div className="hero-note"><span className="note-icon"><Check size={13} /></span> Türkiye kariyer ekosistemi için tasarlandı</div>
+          <div className="hero-note"><span className="note-icon"><Check size={13} /></span> Kayıt ve ilan keşfi herkese açık; kişiselleştirilmiş araçlar paketlerle açılır.</div>
         </div>
         <HeroArtwork />
       </div>
     </section>
     <section className="feature-section" id="ozellikler">
       <div className="container">
-        <div className="section-heading"><div><div className="kicker">PLATFORM ÖZELLİKLERİ</div><h2>Kariyerin için tek bir merkez</h2></div>
-          <Link className="text-link" to="/paketler">Paketleri incele <ArrowUpRight size={17} /></Link></div>
+        <div className="section-heading"><div><div className="kicker">NELER VAR?</div><h2>İhtiyacın olan araçlar sade bir düzende</h2></div>
+          <Link className="text-link" to="/paketler">Paketleri karşılaştır <ArrowUpRight size={17} /></Link></div>
         <div className="feature-grid">{features.map(({ icon: Icon, name, text, color }) =>
-          <article className="feature-card" key={name}><span className={'feature-icon ' + color}><Icon size={24} strokeWidth={1.8} /></span>
+          <article className="feature-card" key={name}><span className={'feature-icon ' + color}><Icon size={23} strokeWidth={1.8} /></span>
             <h3>{name}</h3><p>{text}</p></article>)}</div>
       </div>
     </section>
     <section className="steps-section" id="nasil-calisir"><div className="container">
-      <div className="kicker">BAŞLANGIÇ REHBERİ</div><h2>Nasıl çalışır?</h2>
+      <div className="kicker">ADIM ADIM</div><h2>Nasıl kullanılır?</h2>
       <div className="steps-grid">{[
-        ['01', 'Hesabını oluştur', 'E-posta adresini doğrula ve güvenli oturumunu aç.'],
-        ['02', 'Profilini hazırla', 'Eğitimini, becerilerini ve kariyer hedeflerini ekle.'],
-        ['03', 'Paketini seç', 'İhtiyacına uygun üyelik özelliklerini karşılaştır.'],
+        ['1. Adım', 'Hesabını aç ve doğrula', 'E-postanı doğruladıktan sonra profilini ister elle ister CV yükleyerek oluştur.'],
+        ['2. Adım', 'İlan ve KPSS koşullarını gör', 'Güncel ilanları filtrele, puan ve nitelik kodlarına göre ön değerlendirme al.'],
+        ['3. Adım', 'Başvurularını takip et', 'Kaydettiğin ilanları, mülakat notlarını ve eksik beceri önerilerini tek yerden izle.'],
       ].map(([n, title, text]) => <div className="step" key={n}><span>{n}</span><h3>{title}</h3><p>{text}</p></div>)}</div>
     </div></section>
+    <section className="feature-section faq-section">
+      <div className="container">
+        <div className="section-heading"><div><div className="kicker">MERAK EDİLENLER</div><h2>Sıkça sorulan sorular</h2></div></div>
+        <div className="faq-grid">
+          <article className="feature-card">
+            <h3>İlanlar nereden geliyor, sahte ilan var mı?</h3>
+            <p>Her ilan kaynağını, orijinal HTTPS bağlantısını ve son doğrulama tarihini taşır. İzinsiz veri çekimi yapılmaz; süresi dolan ilanlar listeden düşer.</p>
+          </article>
+          <article className="feature-card">
+            <h3>KPSS uygunluğu atanma garantisi verir mi?</h3>
+            <p>Hayır. Minimum puan şartı ile geçmiş taban puan ayrı tutulur; eksik veya özel şart içeren kadrolarda kesin uygunluk iddia edilmez, resmi kılavuz esas alınır.</p>
+          </article>
+          <article className="feature-card">
+            <h3>Tek seferlik paket otomatik yenilenir mi?</h3>
+            <p>Hayır. Tek seferlik (30 gün) seçenek dönem sonunda otomatik çekim yapmaz. Yalnızca aylık veya yıllık aboneliklerde istersen tek tıkla yenilemeyi kapatabilirsin.</p>
+          </article>
+        </div>
+      </div>
+    </section>
   </>
 }
 

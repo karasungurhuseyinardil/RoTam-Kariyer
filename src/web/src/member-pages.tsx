@@ -75,8 +75,8 @@ export function Dashboard() {
   const current = currentSubscription(subscriptions.data)
   const unreadCount = notifications.data?.filter(n => !n.readAt).length ?? 0
   return <>
-    <div className="member-heading"><div className="kicker">ÇALIŞMA ALANI</div><h1>{profile.data?.fullName ? 'Merhaba, ' + profile.data.fullName : 'Kariyer panelin'}</h1><p>Kariyer rotanın güncel durumunu buradan takip edebilirsin.</p></div>
-    <div className="member-banner"><span className="banner-icon"><Compass size={32} /></span><div><h2>Kariyer pusulanı hazırla</h2><p>Profil bilgilerini güncelleyerek yapay zekâ eşleştirmelerini güçlendir.</p></div><Link className="button primary" to="/panel/profil">Profili düzenle <ArrowRight size={17} /></Link></div>
+    <div className="member-heading"><div className="kicker">ÖZET</div><h1>{profile.data?.fullName ? 'Merhaba, ' + profile.data.fullName : 'Kariyer özetin'}</h1><p>Profilini, abonelik durumunu ve kayıtlı başvurularını buradan takip edebilirsin.</p></div>
+    <div className="member-banner"><span className="banner-icon"><Compass size={28} /></span><div><h2>Profil bilgilerini güncel tut</h2><p>Beceri, deneyim ve şehir tercihlerini doldurarak ilan eşleşmelerini iyileştir.</p></div><Link className="button primary" to="/panel/profil">Profili düzenle <ArrowRight size={17} /></Link></div>
     <div className="dashboard-grid">
       <article className="dashboard-card"><span className="feature-icon blue"><UserRound size={23} /></span><h2>Kariyer profilim</h2>
         {profile.isPending ? <div className="skeleton small" /> : profile.isError ? <LoadError retry={profile.refetch} /> :
