@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+.dotnet/
+.nuget/
+*.user
+*.suo
+*.log
+.env
+appsettings.*.local.json
+node_modules/
+dist/
+*.tsbuildinfo
+.dart_tool/
+build/

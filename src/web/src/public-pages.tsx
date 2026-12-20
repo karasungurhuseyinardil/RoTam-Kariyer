@@ -1,0 +1,92 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, Compass, GraduationCap, Layers3, Sparkles, Target } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { api, type Plan } from './api'
+import { HeroArtwork } from './components'
+import { useAuth } from './auth'
+
+const features = [
+  { icon: BriefcaseBusiness, name: 'İlan keşfi', text: 'Kamu ve özel sektör fırsatlarını tek bir kariyer yolculuğunda keşfet.', color: 'blue' },
+  { icon: GraduationCap, name: 'KPSS rehberi', text: 'Kamu ilanlarının koşullarını ve nitelik kodlarını profilinle değerlendir.', color: 'teal' },
+  { icon: Sparkles, name: 'RoTam AI', text: 'Kariyer hedeflerin için kişiselleştirilmiş öneriler ve gelişim desteği al.', color: 'purple' },
+]
+export function Home() {
+  const { state } = useAuth()
+  return <>
+    <section className="hero">
+      <div className="container hero-grid">
+        <div className="hero-copy">
+          <div className="eyebrow"><span className="eyebrow-dot" /> YAPAY ZEKÂ DESTEKLİ KARİYER PLATFORMU</div>
+          <h1>Kariyerinin rotasını <span>birlikte çizelim.</span></h1>
+          <p>Kamu ve özel sektör fırsatlarını keşfet, profilinle uyumunu gör ve kariyer hedeflerine RoTam AI ile yön ver.</p>
+          <div className="hero-actions">
+            <Link className="button primary large" to={state === 'member' ? '/panel' : '/kayit'}>{state === 'member' ? 'Çalışma alanıma git' : 'Hesap oluştur'} <ArrowRight size={19} /></Link>
+            <Link className="button secondary large" to="/#nasil-calisir">Nasıl çalışır?</Link>
+          </div>
+          <div className="hero-note"><span className="note-icon"><Check size={13} /></span> Türkiye kariyer ekosistemi için tasarlandı</div>
+        </div>
+        <HeroArtwork />
+      </div>
+    </section>
+    <section className="feature-section" id="ozellikler">
+      <div className="container">
+        <div className="section-heading"><div><div className="kicker">PLATFORM ÖZELLİKLERİ</div><h2>Kariyerin için tek bir merkez</h2></div>
+          <Link className="text-link" to="/paketler">Paketleri incele <ArrowUpRight size={17} /></Link></div>
+        <div className="feature-grid">{features.map(({ icon: Icon, name, text, color }) =>
+          <article className="feature-card" key={name}><span className={'feature-icon ' + color}><Icon size={24} strokeWidth={1.8} /></span>
+            <h3>{name}</h3><p>{text}</p></article>)}</div>
+      </div>
+    </section>
+    <section className="steps-section" id="nasil-calisir"><div className="container">
+      <div className="kicker">BAŞLANGIÇ REHBERİ</div><h2>Nasıl çalışır?</h2>
+      <div className="steps-grid">{[
+        ['01', 'Hesabını oluştur', 'E-posta adresini doğrula ve güvenli oturumunu aç.'],
+        ['02', 'Profilini hazırla', 'Eğitimini, becerilerini ve kariyer hedeflerini ekle.'],
+        ['03', 'Paketini seç', 'İhtiyacına uygun üyelik özelliklerini karşılaştır.'],
+      ].map(([n, title, text]) => <div className="step" key={n}><span>{n}</span><h3>{title}</h3><p>{text}</p></div>)}</div>
+    </div></section>
+  </>
+}
+
+const featureNames: Record<string, string> = {
+  career_matching: 'Kariyer eşleştirme', profile: 'Kariyer profili', cv_analysis: 'CV analizi',
+  kpss_eligibility: 'KPSS uygunluk analizi', whatsapp: 'WhatsApp asistanı', notifications: 'Bildirimler',
+  roadmap: 'Kariyer yol haritası', applications: 'Başvuru takibi', ai_chat: 'RoTam AI',
+  interview: 'Mülakat simülasyonu', advanced_filters: 'Gelişmiş filtreler', career_report: 'Kariyer raporu',
+}
+export function Pricing() {
+  const { state } = useAuth()
+  const navigate = useNavigate()
+  const plans = useQuery({ queryKey: ['plans'], queryFn: () => api<Plan[]>('/plans'), retry: false })
+  const checkout = useMutation({
+    mutationFn: (planPriceId: string) => api<{ redirectUrl: string | null }>('/billing/checkout', {
+      method: 'POST', body: JSON.stringify({ planPriceId, returnUrl: window.location.origin + '/panel/abonelik' }),
+    }),
+    onSuccess: data => { if (data.redirectUrl) window.location.assign(data.redirectUrl) },
+  })
+  return <main className="page-wrap container">
+    <div className="page-heading centered"><div className="kicker">ÜYELİK</div><h1>Kariyerine uygun paket</h1><p>Özellikleri karşılaştır ve ihtiyaçlarına uygun üyeliği incele.</p></div>
+    {checkout.isError && <div className="error-box" style={{ marginBottom: 18 }}>{checkout.error.message}</div>}
+    {plans.isPending ? <div className="skeleton-grid">{[1, 2, 3].map(n => <div className="skeleton" key={n} />)}</div> :
+      plans.isError ? <div className="notice"><p>Paket bilgileri şu anda alınamıyor. API bağlantısını kontrol edin.</p><button className="button secondary" onClick={() => plans.refetch()}>Tekrar dene</button></div> :
+      !plans.data?.length ? <div className="notice">Henüz etkin paket bulunmuyor.</div> :
+      <div className="pricing-grid">{plans.data.map(plan => <article className={'price-card ' + (plan.code === 'professional' ? 'highlight' : '')} key={plan.id}>
+        <span className="feature-icon blue"><Layers3 size={22} /></span><h2>{plan.name}</h2>
+        <div className="price-line">{plan.prices.length ? plan.prices.map(p => <div key={p.period}>
+          <strong>{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: p.currency }).format(p.amount)}</strong> / {p.period === 'yearly' ? 'yıl' : p.period === 'monthly' ? 'ay' : p.period}
+          <div style={{ marginTop: 8 }}>
+            <button className="button primary" disabled={checkout.isPending} onClick={() => state === 'member' ? checkout.mutate(p.id) : navigate('/kayit')}>
+              {state === 'member' ? `${p.period === 'yearly' ? 'Yıllık' : 'Aylık'} satın al` : 'Kayıt olup başla'} <ArrowRight size={15} />
+            </button>
+          </div>
+        </div>) : <span>Fiyat henüz tanımlanmadı</span>}</div>
+        <ul>{plan.features.map(f => <li key={f.feature}><Check size={16} />{featureNames[f.feature] || f.feature}</li>)}</ul>
+        <Link className="button secondary" to="/panel/abonelik">Abonelik alanına git <ArrowRight size={16} /></Link>
+      </article>)}</div>}
+  </main>
+}
+
+export function NotFound() {
+  return <main className="container page-wrap centered"><span className="feature-icon blue"><Compass /></span>
+    <h1>Sayfa bulunamadı</h1><p>Aradığın sayfa taşınmış veya henüz açılmamış olabilir.</p><Link to="/" className="button primary"><Target size={17} /> Ana sayfaya dön</Link></main>
+}

@@ -1,0 +1,54 @@
+# Render Blueprint
+# Not: rotam-web, /api/* isteklerini rotam-api'ye proxy eder (aynı origin). Böylece yenileme çerezi
+# cross-site sayılmaz (onrender.com alt alan adları farklı "site" kabul edilir ve Safari/Chrome bu çerezleri engelleyebilir).
+# rotam-api servisi oluşturulduktan sonra gerçek URL farklıysa aşağıdaki rewrite hedefini güncelleyin.
+services:
+  - type: web
+    name: rotam-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./src/backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/ready
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      # Supabase > Connect > Session pooler URI (IPv4). Örn: postgresql://postgres.REF:PAROLA@aws-0-eu-central-1.pooler.supabase.com:5432/postgres?Maximum%20Pool%20Size=8
+      - key: ConnectionStrings__Career
+        sync: false
+      - key: Database__MigrateOnStartup
+        value: "true"
+      - key: Jwt__Key
+        generateValue: true
+      # 32 baytlık base64 anahtar: [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+      - key: Storage__Key
+        sync: false
+      # Web sitesinin adresi (e-posta bağlantıları buraya döner), örn: https://rotam-web.onrender.com
+      - key: Client__BaseUrl
+        sync: false
+      - key: Email__From
+        value: info.rotamkariyer@gmail.com
+      - key: Email__FromName
+        value: RoTam Kariyer
+      # Render free planı SMTP'yi engeller; Brevo HTTP API anahtarı kullanılır.
+      - key: Email__Brevo__ApiKey
+        sync: false
+      - key: Jobs__Enabled
+        value: "true"
+      - key: Jobs__WorkerCount
+        value: "2"
+
+  - type: web
+    name: rotam-web
+    runtime: static
+    rootDir: src/web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://rotam-api.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html

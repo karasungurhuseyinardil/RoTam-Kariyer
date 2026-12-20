@@ -1,0 +1,19 @@
+@host = http://localhost:5080
+
+### Canlılık
+GET {{host}}/health/live
+
+### Planlar
+GET {{host}}/api/v1/plans
+
+### OpenAPI
+GET {{host}}/openapi/v1.json
+
+### Giriş
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{$dotenv EMAIL}}",
+  "password": "{{$dotenv PASSWORD}}"
+}

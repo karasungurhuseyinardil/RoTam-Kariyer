@@ -1,0 +1,229 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using RoTam.Domain;
+
+namespace RoTam.Infrastructure;
+
+public sealed class AppUser : IdentityUser<Guid> { }
+
+public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
+    : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
+{
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+    public DbSet<UserProfile> Profiles => Set<UserProfile>();
+    public DbSet<SubscriptionPlan> Plans => Set<SubscriptionPlan>();
+    public DbSet<PlanPrice> Prices => Set<PlanPrice>();
+    public DbSet<PlanFeature> Features => Set<PlanFeature>();
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
+    public DbSet<JobSource> JobSources => Set<JobSource>();
+    public DbSet<JobListing> Jobs => Set<JobListing>();
+    public DbSet<PublicJobAnnouncement> PublicJobs => Set<PublicJobAnnouncement>();
+    public DbSet<KpssProfile> KpssProfiles => Set<KpssProfile>();
+    public DbSet<KpssExamScore> KpssScores => Set<KpssExamScore>();
+    public DbSet<CvDocument> Cvs => Set<CvDocument>();
+    public DbSet<AiConsent> AiConsents => Set<AiConsent>();
+    public DbSet<AiUsageCounter> AiUsageCounters => Set<AiUsageCounter>();
+    public DbSet<AiUsageLog> AiUsageLogs => Set<AiUsageLog>();
+    public DbSet<ProfileAnalysis> ProfileAnalyses => Set<ProfileAnalysis>();
+    public DbSet<CareerConversation> Conversations => Set<CareerConversation>();
+    public DbSet<CareerMessage> Messages => Set<CareerMessage>();
+    public DbSet<MatchingConfiguration> MatchingConfigurations => Set<MatchingConfiguration>();
+    public DbSet<JobEmbedding> JobEmbeddings => Set<JobEmbedding>();
+    public DbSet<JobMatch> JobMatches => Set<JobMatch>();
+    public DbSet<WhatsAppAccount> WhatsAppAccounts => Set<WhatsAppAccount>();
+    public DbSet<WhatsAppMessage> WhatsAppMessages => Set<WhatsAppMessage>();
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
+    public DbSet<UserNotification> Notifications => Set<UserNotification>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
+    public DbSet<SubscriptionEvent> SubscriptionEvents => Set<SubscriptionEvent>();
+    public DbSet<JobReference> JobReferences => Set<JobReference>();
+    public DbSet<SavedJob> SavedJobs => Set<SavedJob>();
+    public DbSet<JobApplication> Applications => Set<JobApplication>();
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
+    public DbSet<CareerRecommendation> CareerRecommendations => Set<CareerRecommendation>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<DataRightsRequest> DataRightsRequests => Set<DataRightsRequest>();
+    public DbSet<SystemConfigEntry> SystemConfigs => Set<SystemConfigEntry>();
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        base.OnModelCreating(model);
+        model.Entity<AppUser>().HasIndex(x => x.NormalizedEmail).IsUnique();
+        model.Entity<UserProfile>().HasKey(x => x.UserId);
+        model.Entity<UserProfile>().HasOne<AppUser>().WithOne().HasForeignKey<UserProfile>(x => x.UserId);
+        model.Entity<SubscriptionPlan>().HasIndex(x => x.Code).IsUnique();
+        model.Entity<SubscriptionPlan>().Property(x => x.Code).HasMaxLength(50);
+        model.Entity<SubscriptionPlan>().Property(x => x.Name).HasMaxLength(100);
+        model.Entity<PlanFeature>().HasKey(x => new { x.PlanId, x.Feature });
+        model.Entity<PlanFeature>().Property(x => x.Feature).HasMaxLength(100);
+        model.Entity<PlanPrice>().Property(x => x.Amount).HasPrecision(18, 2);
+        model.Entity<PlanPrice>().HasIndex(x => new { x.PlanId, x.Period }).IsUnique();
+        model.Entity<Subscription>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<Subscription>().HasOne<SubscriptionPlan>().WithMany().HasForeignKey(x => x.PlanId);
+        model.Entity<Subscription>().HasIndex(x => new { x.UserId, x.Status, x.EndDate });
+        model.Entity<Subscription>().HasIndex(x => new { x.PaymentProvider, x.ExternalSubscriptionId }).IsUnique();
+        model.Entity<RefreshSession>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<RefreshSession>().HasIndex(x => x.TokenHash).IsUnique();
+        model.Entity<RefreshSession>().HasIndex(x => x.FamilyId);
+        model.Entity<JobSource>().HasIndex(x => x.Code).IsUnique();
+        model.Entity<JobSource>().Property(x => x.Code).HasMaxLength(80);
+        model.Entity<JobSource>().Property(x => x.AllowedHost).HasMaxLength(253);
+        model.Entity<JobSource>().Property(x => x.Mode).HasConversion<string>();
+        model.Entity<JobListing>().HasOne<JobSource>().WithMany().HasForeignKey(x => x.SourceId);
+        model.Entity<JobListing>().Property(x => x.ExternalId).HasMaxLength(200);
+        model.Entity<JobListing>().HasIndex(x => new { x.SourceId, x.ExternalId }).IsUnique();
+        model.Entity<JobListing>().HasIndex(x => new { x.IsActive, x.ApplicationDeadline });
+        model.Entity<PublicJobAnnouncement>().HasOne<JobSource>().WithMany().HasForeignKey(x => x.SourceId);
+        model.Entity<PublicJobAnnouncement>().Property(x => x.ExternalId).HasMaxLength(200);
+        model.Entity<PublicJobAnnouncement>().HasIndex(x => new { x.SourceId, x.ExternalId }).IsUnique();
+        model.Entity<PublicJobAnnouncement>().HasIndex(x => new { x.IsActive, x.ApplicationDeadline });
+        model.Entity<PublicJobAnnouncement>().Property(x => x.EducationLevel).HasConversion<string>();
+        model.Entity<PublicJobAnnouncement>().Property(x => x.MinimumScore).HasPrecision(5, 2);
+        model.Entity<PublicJobAnnouncement>().Property(x => x.HistoricalBaseScore).HasPrecision(5, 2);
+        model.Entity<KpssProfile>().HasKey(x => x.UserId);
+        model.Entity<KpssProfile>().HasOne<AppUser>().WithOne().HasForeignKey<KpssProfile>(x => x.UserId);
+        model.Entity<KpssProfile>().HasMany(x => x.Scores).WithOne().HasForeignKey(x => x.UserId);
+        model.Entity<KpssProfile>().Property(x => x.EducationLevel).HasConversion<string>();
+        model.Entity<KpssExamScore>().HasIndex(x => new { x.UserId, x.ScoreType, x.ExamYear }).IsUnique();
+        model.Entity<KpssExamScore>().Property(x => x.Score).HasPrecision(5, 2);
+        model.Entity<JobListing>().Property(x => x.MinimumSalary).HasPrecision(18, 2);
+        model.Entity<JobListing>().Property(x => x.MaximumSalary).HasPrecision(18, 2);
+        model.Entity<CvDocument>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<CvDocument>().HasIndex(x => new { x.UserId, x.CreatedAt });
+        model.Entity<AiConsent>().HasKey(x => x.UserId);
+        model.Entity<AiConsent>().HasOne<AppUser>().WithOne().HasForeignKey<AiConsent>(x => x.UserId);
+        model.Entity<AiUsageCounter>().HasKey(x => new { x.UserId, x.Period });
+        model.Entity<AiUsageCounter>().Property(x => x.Period).HasMaxLength(7);
+        model.Entity<AiUsageCounter>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<AiUsageLog>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<AiUsageLog>().HasIndex(x => new { x.UserId, x.CreatedAt });
+        model.Entity<ProfileAnalysis>().HasKey(x => x.UserId);
+        model.Entity<ProfileAnalysis>().HasOne<AppUser>().WithOne().HasForeignKey<ProfileAnalysis>(x => x.UserId);
+        model.Entity<CareerConversation>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<CareerConversation>().HasIndex(x => new { x.UserId, x.CreatedAt });
+        model.Entity<CareerConversation>().HasMany(x => x.Messages).WithOne().HasForeignKey(x => x.ConversationId);
+        model.Entity<CareerMessage>().HasIndex(x => new { x.ConversationId, x.CreatedAt });
+        model.Entity<MatchingConfiguration>().HasData(new MatchingConfiguration());
+        model.Entity<JobEmbedding>().HasKey(x => new { x.JobId, x.Model });
+        model.Entity<JobEmbedding>().Property(x => x.Model).HasMaxLength(160);
+        model.Entity<JobEmbedding>().HasOne<JobListing>().WithMany().HasForeignKey(x => x.JobId);
+        model.Entity<JobMatch>().HasKey(x => new { x.UserId, x.JobId });
+        model.Entity<JobMatch>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<JobMatch>().HasOne<JobListing>().WithMany().HasForeignKey(x => x.JobId);
+        model.Entity<JobMatch>().HasIndex(x => new { x.UserId, x.Score });
+        model.Entity<WhatsAppAccount>().HasKey(x => x.UserId);
+        model.Entity<WhatsAppAccount>().HasOne<AppUser>().WithOne().HasForeignKey<WhatsAppAccount>(x => x.UserId);
+        model.Entity<WhatsAppAccount>().Property(x => x.PhoneHash).HasMaxLength(64);
+        model.Entity<WhatsAppAccount>().Property(x => x.ChallengeHash).HasMaxLength(64);
+        model.Entity<WhatsAppAccount>().HasIndex(x => x.PhoneHash).IsUnique();
+        model.Entity<WhatsAppAccount>().HasIndex(x => x.ChallengeHash).IsUnique();
+        model.Entity<WhatsAppMessage>().Property(x => x.MetaId).HasMaxLength(250);
+        model.Entity<WhatsAppMessage>().HasIndex(x => x.MetaId).IsUnique();
+        model.Entity<WhatsAppMessage>().HasIndex(x => new { x.Status, x.CreatedAt });
+        model.Entity<WhatsAppMessage>().HasOne<WhatsAppAccount>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<NotificationPreference>().HasKey(x => x.UserId);
+        model.Entity<NotificationPreference>().HasOne<AppUser>().WithOne().HasForeignKey<NotificationPreference>(x => x.UserId);
+        model.Entity<UserNotification>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<UserNotification>().Property(x => x.Kind).HasMaxLength(40);
+        model.Entity<UserNotification>().HasIndex(x => new { x.UserId, x.Kind, x.ReferenceId }).IsUnique();
+        model.Entity<UserNotification>().HasIndex(x => new { x.UserId, x.CreatedAt });
+
+        model.Entity<Payment>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<Payment>().HasOne<Subscription>().WithMany().HasForeignKey(x => x.SubscriptionId);
+        model.Entity<Payment>().HasOne<PlanPrice>().WithMany().HasForeignKey(x => x.PlanPriceId);
+        model.Entity<Payment>().Property(x => x.Amount).HasPrecision(18, 2);
+        model.Entity<Payment>().Property(x => x.Provider).HasMaxLength(40);
+        model.Entity<Payment>().Property(x => x.ExternalPaymentId).HasMaxLength(160);
+        model.Entity<Payment>().Property(x => x.Currency).HasMaxLength(10);
+        model.Entity<Payment>().Property(x => x.Status).HasConversion<string>();
+        model.Entity<Payment>().HasIndex(x => new { x.UserId, x.CreatedAt });
+        model.Entity<Payment>().HasIndex(x => new { x.Provider, x.ExternalPaymentId }).IsUnique();
+
+        model.Entity<PaymentTransaction>().HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId);
+        model.Entity<PaymentTransaction>().Property(x => x.Amount).HasPrecision(18, 2);
+        model.Entity<PaymentTransaction>().Property(x => x.Provider).HasMaxLength(40);
+        model.Entity<PaymentTransaction>().Property(x => x.ExternalEventId).HasMaxLength(160);
+        model.Entity<PaymentTransaction>().Property(x => x.PayloadHash).HasMaxLength(64);
+        model.Entity<PaymentTransaction>().Property(x => x.Status).HasConversion<string>();
+        model.Entity<PaymentTransaction>().HasIndex(x => new { x.Provider, x.ExternalEventId }).IsUnique();
+
+        model.Entity<SubscriptionEvent>().HasOne<Subscription>().WithMany().HasForeignKey(x => x.SubscriptionId);
+        model.Entity<SubscriptionEvent>().Property(x => x.EventType).HasMaxLength(60);
+        model.Entity<SubscriptionEvent>().HasIndex(x => new { x.SubscriptionId, x.OccurredAt });
+
+        model.Entity<JobReference>().Property(x => x.Kind).HasConversion<string>();
+        model.Entity<JobReference>().HasOne<JobListing>().WithOne().HasForeignKey<JobReference>(x => x.PrivateJobId);
+        model.Entity<JobReference>().HasOne<PublicJobAnnouncement>().WithOne().HasForeignKey<JobReference>(x => x.PublicJobId);
+        model.Entity<JobReference>().HasIndex(x => x.PrivateJobId).IsUnique().HasFilter("\"PrivateJobId\" IS NOT NULL");
+        model.Entity<JobReference>().HasIndex(x => x.PublicJobId).IsUnique().HasFilter("\"PublicJobId\" IS NOT NULL");
+
+        model.Entity<SavedJob>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<SavedJob>().HasOne<JobReference>().WithMany().HasForeignKey(x => x.JobReferenceId);
+        model.Entity<SavedJob>().HasIndex(x => new { x.UserId, x.JobReferenceId }).IsUnique();
+
+        model.Entity<JobApplication>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<JobApplication>().HasOne<JobReference>().WithMany().HasForeignKey(x => x.JobReferenceId);
+        model.Entity<JobApplication>().Property(x => x.Status).HasConversion<string>();
+        model.Entity<JobApplication>().Property(x => x.Notes).HasMaxLength(2000);
+        model.Entity<JobApplication>().HasIndex(x => new { x.UserId, x.JobReferenceId }).IsUnique();
+        model.Entity<JobApplication>().HasIndex(x => new { x.UserId, x.UpdatedAt });
+
+        model.Entity<PushDevice>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<PushDevice>().Property(x => x.Platform).HasConversion<string>();
+        model.Entity<PushDevice>().Property(x => x.TokenHash).HasMaxLength(64);
+        model.Entity<PushDevice>().HasIndex(x => x.TokenHash).IsUnique();
+        model.Entity<PushDevice>().HasIndex(x => x.UserId);
+
+        model.Entity<CareerRecommendation>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<CareerRecommendation>().Property(x => x.Kind).HasConversion<string>();
+        model.Entity<CareerRecommendation>().Property(x => x.Title).HasMaxLength(200);
+        model.Entity<CareerRecommendation>().HasIndex(x => new { x.UserId, x.Kind, x.CreatedAt });
+
+        model.Entity<AuditLog>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.ActorUserId);
+        model.Entity<AuditLog>().Property(x => x.Action).HasMaxLength(80);
+        model.Entity<AuditLog>().Property(x => x.TargetType).HasMaxLength(80);
+        model.Entity<AuditLog>().Property(x => x.TargetId).HasMaxLength(80);
+        model.Entity<AuditLog>().Property(x => x.Summary).HasMaxLength(500);
+        model.Entity<AuditLog>().HasIndex(x => x.CreatedAt);
+
+        model.Entity<DataRightsRequest>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<DataRightsRequest>().Property(x => x.Type).HasConversion<string>();
+        model.Entity<DataRightsRequest>().Property(x => x.Status).HasConversion<string>();
+        model.Entity<DataRightsRequest>().HasIndex(x => new { x.UserId, x.RequestedAt });
+
+        model.Entity<SystemConfigEntry>().HasKey(x => x.Key);
+        model.Entity<SystemConfigEntry>().Property(x => x.Key).HasMaxLength(100);
+        model.Entity<SystemConfigEntry>().Property(x => x.Value).HasMaxLength(2000);
+        var plans = new[]
+        {
+            (Id: Guid.Parse("10000000-0000-0000-0000-000000000001"), Code: "starter", Name: "Başlangıç"),
+            (Id: Guid.Parse("10000000-0000-0000-0000-000000000002"), Code: "professional", Name: "Profesyonel"),
+            (Id: Guid.Parse("10000000-0000-0000-0000-000000000003"), Code: "premium", Name: "Premium")
+        };
+        var basic = new[] { "career_matching", "profile", "cv_analysis" };
+        var professional = basic.Concat(new[] { "kpss_eligibility", "whatsapp", "notifications", "roadmap", "applications", "ai_chat" });
+        var premium = professional.Concat(new[] { "interview", "advanced_filters", "career_report" });
+        var featureSets = new[] { basic.AsEnumerable(), professional, premium };
+        for (var i = 0; i < plans.Length; i++)
+        {
+            var plan = plans[i];
+            model.Entity<SubscriptionPlan>().HasData(new { plan.Id, plan.Code, plan.Name, IsActive = true });
+            foreach (var feature in featureSets[i])
+            {
+                int? quota = feature switch
+                {
+                    "cv_analysis" => new[] { 3, 30, 100 }[i],
+                    "career_matching" => new[] { 10, 50, 200 }[i],
+                    "ai_chat" => new[] { 0, 50, 200 }[i],
+                    "whatsapp" => new[] { 0, 50, 200 }[i],
+                    _ => null
+                };
+                model.Entity<PlanFeature>().HasData(new { PlanId = plan.Id, Feature = feature, MonthlyQuota = quota });
+            }
+        }
+    }
+}
