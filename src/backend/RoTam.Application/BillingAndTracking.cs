@@ -45,7 +45,9 @@ public static class SubscriptionLifecycle
     public static DateTime CalculateEndDate(DateTime startUtc, string period) =>
         period.Equals("yearly", StringComparison.OrdinalIgnoreCase)
             ? startUtc.AddYears(1)
-            : startUtc.AddMonths(1);
+            : period.Equals("one_time", StringComparison.OrdinalIgnoreCase)
+                ? startUtc.AddDays(30)
+                : startUtc.AddMonths(1);
 
     public static string PayloadHash(byte[] body) =>
         Convert.ToHexString(SHA256.HashData(body));
@@ -67,6 +69,7 @@ public static class SubscriptionLifecycle
         switch (ev.Kind)
         {
             case PaymentWebhookKind.Succeeded:
+                var isOneTime = price.Period.Equals("one_time", StringComparison.OrdinalIgnoreCase);
                 payment.Status = PaymentStatus.Succeeded;
                 payment.UpdatedAt = nowUtc;
                 subscription.Status = SubscriptionStatus.Active;
@@ -75,15 +78,15 @@ public static class SubscriptionLifecycle
                     subscription.StartDate = nowUtc;
                     subscription.EndDate = CalculateEndDate(nowUtc, price.Period);
                 }
-                subscription.RenewalDate = subscription.EndDate;
-                subscription.AutoRenew = true;
+                subscription.AutoRenew = !isOneTime;
+                subscription.RenewalDate = isOneTime ? null : subscription.EndDate;
                 if (!string.IsNullOrWhiteSpace(ev.ExternalSubscriptionId))
                     subscription.ExternalSubscriptionId = ev.ExternalSubscriptionId;
                 return new SubscriptionEvent
                 {
                     SubscriptionId = subscription.Id,
                     EventType = "Activated",
-                    Detail = $"{ev.Provider} ödemesi doğrulandı ({ev.Amount:0.00} {ev.Currency}).",
+                    Detail = $"{ev.Provider} ödemesi doğrulandı ({ev.Amount:0.00} {ev.Currency}, {(isOneTime ? "tek seferlik" : price.Period)}).",
                     OccurredAt = nowUtc
                 };
 

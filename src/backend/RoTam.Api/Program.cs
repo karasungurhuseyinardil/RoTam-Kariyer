@@ -35,7 +35,29 @@ builder.Services.AddDataProtection().SetApplicationName("RoTam").PersistKeysToDb
 builder.Services.AddHttpClient("brevo", client => client.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddScoped<JobIngestion>();
 builder.Services.AddScoped<JobSyncWorker>();
+builder.Services.AddScoped<JobScheduledSyncWorker>();
 builder.Services.AddScoped<JobMaintenance>();
+builder.Services.AddHttpClient<RemotiveJobProvider>(c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(30);
+    c.MaxResponseContentBufferSize = 4 * 1024 * 1024;
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("RoTamKariyerBot/1.0");
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<IJobSourceProvider>(sp => sp.GetRequiredService<RemotiveJobProvider>());
+builder.Services.AddHttpClient<ArbeitnowJobProvider>(c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(30);
+    c.MaxResponseContentBufferSize = 4 * 1024 * 1024;
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("RoTamKariyerBot/1.0");
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<IJobSourceProvider>(sp => sp.GetRequiredService<ArbeitnowJobProvider>());
+builder.Services.AddHttpClient<OfficialRssJobProvider>(c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(30);
+    c.MaxResponseContentBufferSize = 4 * 1024 * 1024;
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("RoTamKariyerBot/1.0");
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<IJobSourceProvider>(sp => sp.GetRequiredService<OfficialRssJobProvider>());
 builder.Services.AddHttpClient<OpenAiProvider>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(60);
@@ -195,6 +217,7 @@ app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
+app.MapGet("/", () => Results.Ok(new { service = "RoTam Kariyer API", status = "ok", health = "/health/ready" }));
 app.MapGet("/health/live", () => Results.Ok(new { status = "ok" }));
 app.MapGet("/health/ready", async (CareerDbContext db, CancellationToken ct) =>
     await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503));

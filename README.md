@@ -61,7 +61,10 @@ Kayıt, doğrulama ve parola sıfırlama için SMTP gerekir. Smtp__Host, Smtp__P
 3. **Render**: *New > Blueprint* ile depoyu bağlayın; `render.yaml` `rotam-api` (Docker, `/health/ready`) ve `rotam-web` (statik) servislerini oluşturur. `rotam-web`, `/api/*` isteklerini `rotam-api`'ye proxy eder; böylece çerezler aynı origin'de kalır, CORS gerekmez. API'nin gerçek URL'i `rotam-api.onrender.com` değilse `render.yaml` içindeki rewrite hedefini güncelleyin.
 4. **Ortam değişkenleri** (`sync: false` olanlar): `ConnectionStrings__Career`, `Storage__Key` (32 bayt base64), `Client__BaseUrl` (web adresi), `Email__Brevo__ApiKey`.
 5. **Migration**: `Database__MigrateOnStartup=true` ile açılışta uygulanır. Elle: `dotnet RoTam.Api.dll --migrate`.
-6. **Yönetici**: Kayıt + e-posta doğrulamasından sonra Render Shell'de `dotnet RoTam.Api.dll --provision-admin <eposta>`.
+6. **Zamanlanmış İlan Çekimi**: Etkin `AuthorizedApi` kaynakları (`remotive`, `arbeitnow` ve Admin'den eklenen izinli RSS/API kaynakları) `Jobs__SyncCron` (varsayılan `0 6,12,18 * * *`, Türkiye saati) ile çekilir; `Jobs__SyncOnStartup=true` ile açılışta son 6 saatte eşitlenmeyen kaynaklar kuyruğa alınır.
+7. **Yönetici**: Kayıt + e-posta doğrulamasından sonra Render Shell'de `dotnet RoTam.Api.dll --provision-admin <eposta>`.
+
+Başlangıç paketleri migration ile aylık, yıllık ve 30 günlük tek seferlik (`one_time`) TRY fiyatlarıyla gelir ve `/admin/paketler` üzerinden istenildiği zaman güncellenebilir.
 
 Bilinen free plan sınırları: servis 15 dk boşta kalınca uyur (ilk istek ~1 dk sürer, Hangfire işleri uykuda çalışmaz); dosya sistemi kalıcı değildir, bu yüzden yüklenen CV dosyaları yeniden dağıtımda silinir (kalıcı disk veya nesne depolama gerekir); ClamAV olmadığından CV yükleme 503 döner. DataProtection anahtarları veritabanında tutulur, e-posta doğrulama bağlantıları yeniden başlatmadan etkilenmez.
 

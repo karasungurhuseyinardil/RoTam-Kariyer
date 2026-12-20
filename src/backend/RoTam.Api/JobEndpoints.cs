@@ -128,10 +128,18 @@ public static class JobEndpoints
                 || string.IsNullOrWhiteSpace(input.Name) || input.Name.Length > 250
                 || string.IsNullOrWhiteSpace(input.AllowedHost) || input.AllowedHost.Length > 253
                 || Uri.CheckHostName(input.AllowedHost) != UriHostNameType.Dns || !input.AllowedHost.Contains('.')
-                || !Enum.IsDefined(input.Mode)) return Invalid("Kaynak bilgilerini kontrol edin.");
+                || !Enum.IsDefined(input.Mode) || !Enum.IsDefined(input.TargetKind)) return Invalid("Kaynak bilgilerini kontrol edin.");
+            var host = input.AllowedHost.ToLowerInvariant();
+            string? feedUrl = null;
+            if (!string.IsNullOrWhiteSpace(input.FeedUrl))
+            {
+                if (input.FeedUrl.Trim().Length > 500 || !JobRules.IsAllowedUrl(input.FeedUrl.Trim(), host))
+                    return Invalid("Besleme URL adresi HTTPS olmalı ve izinli alan adıyla eşleşmelidir.");
+                feedUrl = input.FeedUrl.Trim();
+            }
             if (await db.JobSources.AnyAsync(s => s.Code == input.Code, ct)) return Results.Conflict();
-            var source = new JobSource { Code = input.Code, Name = input.Name.Trim(), AllowedHost = input.AllowedHost.ToLowerInvariant(),
-                Mode = input.Mode, IsEnabled = input.IsEnabled };
+            var source = new JobSource { Code = input.Code, Name = input.Name.Trim(), AllowedHost = host,
+                FeedUrl = feedUrl, TargetKind = input.TargetKind, Mode = input.Mode, IsEnabled = input.IsEnabled };
             db.JobSources.Add(source); await db.SaveChangesAsync(ct);
             return Results.Created("/api/v1/admin/sources/" + source.Id, source);
         });
@@ -146,7 +154,8 @@ public static class JobEndpoints
             var source = await db.JobSources.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id, ct);
             if (source is null) return Results.NotFound();
             if (!source.IsEnabled || source.Mode != JobSourceMode.AuthorizedApi) return Invalid("Etkin yetkili API kaynağı gerekli.");
-            if (!config.GetValue("Jobs:Enabled", true) || !providers.Any(p => p.Code == source.Code))
+            var hasProvider = providers.Any(p => p.Code == source.Code || (!string.IsNullOrWhiteSpace(source.FeedUrl) && p.Code == "rss"));
+            if (!config.GetValue("Jobs:Enabled", true) || !hasProvider)
                 return Results.Problem("İşleyici veya izinli kaynak adaptörü yapılandırılmadı.", statusCode: 503);
             var jobId = jobs.Enqueue<JobSyncWorker>(w => w.Run(id, CancellationToken.None));
             return Results.Accepted(value: new { jobId });

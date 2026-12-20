@@ -11,7 +11,8 @@ public sealed class JobSyncWorker(CareerDbContext db, IEnumerable<IJobSourceProv
     {
         var source = await db.JobSources.SingleOrDefaultAsync(s => s.Id == sourceId, ct);
         if (source is null || !source.IsEnabled || source.Mode != JobSourceMode.AuthorizedApi) return;
-        var provider = providers.SingleOrDefault(p => p.Code == source.Code);
+        var provider = providers.SingleOrDefault(p => p.Code == source.Code)
+            ?? (!string.IsNullOrWhiteSpace(source.FeedUrl) ? providers.SingleOrDefault(p => p.Code == "rss") : null);
         if (provider is null)
         {
             source.LastSyncStatus = "ProviderNotConfigured"; source.LastSyncAt = DateTime.UtcNow;
@@ -25,7 +26,8 @@ public sealed class JobSyncWorker(CareerDbContext db, IEnumerable<IJobSourceProv
                 await ingestion.Upsert(source, job, ct);
             foreach (var job in batch.PublicJobs.GroupBy(j => j.ExternalId).Select(g => g.MaxBy(j => j.LastVerifiedAt)!))
                 await ingestion.Upsert(source, job, ct);
-            source.LastSyncStatus = "Success"; source.LastSyncAt = DateTime.UtcNow;
+            source.LastSyncStatus = $"Success:{batch.Jobs.Count + batch.PublicJobs.Count}";
+            source.LastSyncAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
         }
         catch
@@ -38,7 +40,19 @@ public sealed class JobSyncWorker(CareerDbContext db, IEnumerable<IJobSourceProv
     }
 }
 
-public sealed class JobMaintenance(CareerDbContext db, IBackgroundJobClient jobs)
+public sealed class JobScheduledSyncWorker(CareerDbContext db, IBackgroundJobClient jobs)
+{
+    [DisableConcurrentExecution(600)]
+    public async Task Run(CancellationToken ct)
+    {
+        var sources = await db.JobSources.AsNoTracking()
+            .Where(s => s.IsEnabled && s.Mode == JobSourceMode.AuthorizedApi)
+            .Select(s => s.Id).ToListAsync(ct);
+        foreach (var id in sources) jobs.Enqueue<JobSyncWorker>(w => w.Run(id, CancellationToken.None));
+    }
+}
+
+public sealed class JobMaintenance(CareerDbContext db)
 {
     public async Task Run(CancellationToken ct)
     {
@@ -65,24 +79,49 @@ public sealed class JobMaintenance(CareerDbContext db, IBackgroundJobClient jobs
             }
             await db.SaveChangesAsync(ct);
         }
-        var sources = await db.JobSources.Where(s => s.IsEnabled && s.Mode == JobSourceMode.AuthorizedApi)
-            .Select(s => s.Id).ToListAsync(ct);
-        foreach (var id in sources) jobs.Enqueue<JobSyncWorker>(w => w.Run(id, CancellationToken.None));
     }
 }
 
-public sealed class RecurringJobSetup(IRecurringJobManager recurring, ILogger<RecurringJobSetup> log) : BackgroundService
+public sealed class RecurringJobSetup(
+    IRecurringJobManager recurring,
+    IBackgroundJobClient jobs,
+    IServiceScopeFactory scopes,
+    IConfiguration config,
+    ILogger<RecurringJobSetup> log) : BackgroundService
 {
+    private static TimeZoneInfo ResolveTurkeyTimeZone()
+    {
+        try { return TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul"); }
+        catch { try { return TimeZoneInfo.FindSystemTimeZoneById("Turkey Standard Time"); } catch { return TimeZoneInfo.Utc; } }
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        var syncCron = config["Jobs:SyncCron"] ?? "0 6,12,18 * * *";
+        var syncTz = ResolveTurkeyTimeZone();
+
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
                 recurring.AddOrUpdate<JobMaintenance>("job-maintenance", x => x.Run(CancellationToken.None), Cron.Hourly());
+                recurring.AddOrUpdate<JobScheduledSyncWorker>("job-scheduled-sync", x => x.Run(CancellationToken.None), syncCron,
+                    new RecurringJobOptions { TimeZone = syncTz });
                 recurring.AddOrUpdate<WhatsAppDispatcher>("whatsapp-dispatch", x => x.Run(CancellationToken.None), Cron.Minutely());
                 recurring.AddOrUpdate<JobNotificationWorker>("job-notifications", x => x.Run(CancellationToken.None), "*/15 * * * *");
                 recurring.AddOrUpdate<CommunicationRetentionWorker>("communication-retention", x => x.Run(CancellationToken.None), Cron.Daily());
+
+                if (config.GetValue("Jobs:SyncOnStartup", true))
+                {
+                    await using var scope = scopes.CreateAsyncScope();
+                    var db = scope.ServiceProvider.GetRequiredService<CareerDbContext>();
+                    var staleCutoff = DateTime.UtcNow.AddHours(-6);
+                    var dueSources = await db.JobSources.AsNoTracking()
+                        .Where(s => s.IsEnabled && s.Mode == JobSourceMode.AuthorizedApi
+                            && (s.LastSyncAt == null || s.LastSyncAt < staleCutoff))
+                        .Select(s => s.Id).ToListAsync(stoppingToken);
+                    foreach (var id in dueSources) jobs.Enqueue<JobSyncWorker>(w => w.Run(id, CancellationToken.None));
+                }
                 return;
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)

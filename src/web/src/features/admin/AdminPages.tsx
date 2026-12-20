@@ -14,7 +14,7 @@ type AdminPlan = {
   prices: { id: string; period: string; amount: number; currency: string; isActive: boolean }[]
   features: { feature: string; monthlyQuota: number | null }[]
 }
-type JobSource = { id: string; code: string; name: string; allowedHost: string; mode: string; isEnabled: boolean; lastSyncAt: string | null; lastSyncStatus: string | null }
+type JobSource = { id: string; code: string; name: string; allowedHost: string; feedUrl: string | null; targetKind: string; mode: string; isEnabled: boolean; lastSyncAt: string | null; lastSyncStatus: string | null }
 type MatchingConfig = { version: number; skills: number; experience: number; description: number; location: number; sector: number; expectations: number }
 type AiConfig = { providerId: string; providerName: string; configured: boolean; model: string | null; embeddingModel: string | null; monthlyRequestLimit: number }
 
@@ -107,6 +107,7 @@ export function AdminPlansPage() {
   const [planId, setPlanId] = useState('')
   const [period, setPeriod] = useState('monthly')
   const [amount, setAmount] = useState('299')
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({})
 
   const addPrice = useMutation({
     mutationFn: () => api(`/admin/plans/${planId}/prices`, { method: 'POST', body: JSON.stringify({ period, amount: Number(amount), currency: 'TRY', isActive: true }) }),
@@ -125,20 +126,31 @@ export function AdminPlansPage() {
       <div className="form-stack">
         {plans.data.map(p => <article className="dashboard-card" key={p.id}>
           <h2>{p.name} ({p.code})</h2>
-          {p.prices.length === 0 ? <p className="muted">Fiyat tanımlanmadı.</p> : p.prices.map(pr => <div className="history-row" key={pr.id}>
-            <strong>{pr.period === 'yearly' ? 'Yıllık' : 'Aylık'}</strong>
-            <span>{pr.amount} {pr.currency} ({pr.isActive ? 'Aktif' : 'Pasif'})</span>
-            <button className="button secondary" onClick={() => updatePrice.mutate({ id: pr.id, val: pr.amount, active: !pr.isActive })}>
-              {pr.isActive ? 'Pasifleştir' : 'Etkinleştir'}
-            </button>
-          </div>)}
+          {p.prices.length === 0 ? <p className="muted">Fiyat tanımlanmadı.</p> : p.prices.map(pr => {
+            const draftVal = priceDrafts[pr.id] ?? String(pr.amount)
+            return <div className="history-row" key={pr.id}>
+              <strong>{pr.period === 'yearly' ? 'Yıllık' : pr.period === 'one_time' ? 'Tek seferlik (30 gün)' : 'Aylık'} ({pr.isActive ? 'Aktif' : 'Pasif'})</strong>
+              <div className="inline-actions">
+                <input type="number" min="1" step="0.01" style={{ width: 110 }} value={draftVal}
+                  onChange={e => setPriceDrafts(d => ({ ...d, [pr.id]: e.target.value }))} />
+                <span>{pr.currency}</span>
+                <button className="button secondary" disabled={updatePrice.isPending || !Number(draftVal)}
+                  onClick={() => updatePrice.mutate({ id: pr.id, val: Number(draftVal), active: pr.isActive })}>Tutarı güncelle</button>
+              </div>
+              <button className="button secondary" disabled={updatePrice.isPending} onClick={() => updatePrice.mutate({ id: pr.id, val: pr.amount, active: !pr.isActive })}>
+                {pr.isActive ? 'Pasifleştir' : 'Etkinleştir'}
+              </button>
+            </div>
+          })}
+          {p.features.length > 0 && <small className="muted">Özellikler: {p.features.map(f => `${f.feature}${f.monthlyQuota !== null ? ` (${f.monthlyQuota}/ay)` : ''}`).join(', ')}</small>}
         </article>)}
+        {updatePrice.isError && <div className="error-box">{updatePrice.error.message}</div>}
         <section className="profile-form form-stack">
           <h3><Plus size={17} /> Yeni dönem fiyatı ekle</h3>
           <div className="form-grid">
             <label>Paket<select value={planId} onChange={e => setPlanId(e.target.value)}><option value="">Seçiniz</option>
               {plans.data.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-            <label>Dönem<select value={period} onChange={e => setPeriod(e.target.value)}><option value="monthly">Aylık</option><option value="yearly">Yıllık</option></select></label>
+            <label>Dönem<select value={period} onChange={e => setPeriod(e.target.value)}><option value="monthly">Aylık</option><option value="yearly">Yıllık</option><option value="one_time">Tek seferlik (30 gün)</option></select></label>
             <label>Tutar (TRY)<input type="number" min="1" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} /></label>
           </div>
           {addPrice.isError && <div className="error-box">{addPrice.error.message}</div>}
@@ -161,11 +173,13 @@ export function AdminJobsPage() {
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [host, setHost] = useState('')
-  const [mode, setMode] = useState<'Manual' | 'AuthorizedApi'>('Manual')
+  const [feedUrl, setFeedUrl] = useState('')
+  const [targetKind, setTargetKind] = useState<'Private' | 'Public'>('Private')
+  const [mode, setMode] = useState<'Manual' | 'AuthorizedApi'>('AuthorizedApi')
 
   const createSource = useMutation({
-    mutationFn: () => api('/admin/sources', { method: 'POST', body: JSON.stringify({ code, name, allowedHost: host, mode, isEnabled: true }) }),
-    onSuccess: () => { setCode(''); setName(''); setHost(''); client.invalidateQueries({ queryKey: ['admin', 'sources'] }) },
+    mutationFn: () => api('/admin/sources', { method: 'POST', body: JSON.stringify({ code, name, allowedHost: host, feedUrl: feedUrl || null, targetKind, mode, isEnabled: true }) }),
+    onSuccess: () => { setCode(''); setName(''); setHost(''); setFeedUrl(''); client.invalidateQueries({ queryKey: ['admin', 'sources'] }) },
   })
   const toggleSource = useMutation({
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => api(`/admin/sources/${id}/enabled?enabled=${enabled}`, { method: 'PATCH' }),
@@ -204,6 +218,39 @@ export function AdminJobsPage() {
     },
   })
 
+  const [pubSourceId, setPubSourceId] = useState('')
+  const [pubExternalId, setPubExternalId] = useState('')
+  const [pubInstitution, setPubInstitution] = useState('')
+  const [pubTitle, setPubTitle] = useState('')
+  const [pubCity, setPubCity] = useState('')
+  const [pubScoreType, setPubScoreType] = useState('P3')
+  const [pubMinScore, setPubMinScore] = useState('70')
+  const [pubUrl, setPubUrl] = useState('')
+  const [pubDeadlineDays, setPubDeadlineDays] = useState('14')
+  const addManualPublicJob = useMutation({
+    mutationFn: () => {
+      const now = Date.now()
+      const days = Math.max(1, Number(pubDeadlineDays) || 14)
+      return api('/admin/public-jobs', {
+        method: 'POST',
+        body: JSON.stringify({
+          sourceId: pubSourceId, externalId: pubExternalId, institution: pubInstitution,
+          title: pubTitle, quota: 1, city: pubCity, district: null, educationLevel: 'Bachelor',
+          department: null, scoreType: pubScoreType || null, examYear: new Date().getFullYear(),
+          minimumScore: pubMinScore ? Number(pubMinScore) : null, historicalBaseScore: null,
+          qualificationCodes: [], specialConditions: [], requirementsVerified: true,
+          startDate: new Date(now).toISOString(),
+          applicationDeadline: new Date(now + days * 86400000).toISOString(),
+          originalUrl: pubUrl, lastVerifiedAt: new Date(now).toISOString(), isActive: true,
+        }),
+      })
+    },
+    onSuccess: () => {
+      setPubExternalId(''); setPubInstitution(''); setPubTitle(''); setPubCity(''); setPubUrl('')
+      client.invalidateQueries({ queryKey: ['admin', 'public-jobs'] })
+    },
+  })
+
   return <>
     <div className="member-heading"><div className="kicker">KAYNAKLAR VE İLANLAR</div><h1>İlan ve kaynak yönetimi</h1></div>
     <div className="form-stack">
@@ -211,7 +258,7 @@ export function AdminJobsPage() {
         <h2><Database size={18} /> İlan kaynakları</h2>
         {sources.data?.map(s => <div className="history-row" key={s.id}>
           <strong>{s.name} ({s.code})</strong>
-          <span>{s.allowedHost} · {s.mode} · {s.lastSyncStatus || 'Beklemede'}</span>
+          <span>{s.allowedHost} · {s.targetKind} · {s.mode} · {s.lastSyncStatus || 'Beklemede'}</span>
           <div className="inline-actions">
             <button className="button secondary" onClick={() => toggleSource.mutate({ id: s.id, enabled: !s.isEnabled })}>{s.isEnabled ? 'Kapat' : 'Aç'}</button>
             {s.mode === 'AuthorizedApi' && <button className="button secondary" onClick={() => syncSource.mutate(s.id)}><RefreshCw size={15} /> Eşitle</button>}
@@ -220,8 +267,10 @@ export function AdminJobsPage() {
         <div className="form-grid">
           <label>Kod (a-z0-9-)<input value={code} onChange={e => setCode(e.target.value)} /></label>
           <label>Kaynak adı<input value={name} onChange={e => setName(e.target.value)} /></label>
-          <label>İzinli alan adı<input placeholder="kariyer.kurum.gov.tr" value={host} onChange={e => setHost(e.target.value)} /></label>
-          <label>Tür<select value={mode} onChange={e => setMode(e.target.value as 'Manual' | 'AuthorizedApi')}><option value="Manual">Manual</option><option value="AuthorizedApi">AuthorizedApi</option></select></label>
+          <label>İzinli alan adı<input placeholder="www.resmigazete.gov.tr" value={host} onChange={e => setHost(e.target.value)} /></label>
+          <label>Besleme / API URL (HTTPS)<input placeholder="https://.../rss.xml" value={feedUrl} onChange={e => setFeedUrl(e.target.value)} /></label>
+          <label>İlan türü<select value={targetKind} onChange={e => setTargetKind(e.target.value as 'Private' | 'Public')}><option value="Private">Özel sektör</option><option value="Public">Kamu / KPSS</option></select></label>
+          <label>Mod<select value={mode} onChange={e => setMode(e.target.value as 'Manual' | 'AuthorizedApi')}><option value="AuthorizedApi">Otomatik (API / RSS)</option><option value="Manual">Manuel</option></select></label>
         </div>
         {createSource.isError && <div className="error-box">{createSource.error.message}</div>}
         {syncSource.isError && <div className="error-box">{syncSource.error.message}</div>}
@@ -241,6 +290,23 @@ export function AdminJobsPage() {
         </div>
         {addManualJob.isError && <div className="error-box">{addManualJob.error.message}</div>}
         <button className="button primary" disabled={!jobSourceId || !jobExternalId || !jobTitle || !jobCompany || !jobLocation || !jobUrl || !jobDesc || addManualJob.isPending} onClick={() => addManualJob.mutate()}>İlanı kaydet</button>
+      </section>
+      <section className="profile-form form-stack">
+        <h2><Plus size={18} /> Manuel kamu / KPSS ilanı ekle</h2>
+        <div className="form-grid">
+          <label>Manuel kaynak<select value={pubSourceId} onChange={e => setPubSourceId(e.target.value)}><option value="">Seçiniz</option>
+            {sources.data?.filter(s => s.mode === 'Manual').map(s => <option key={s.id} value={s.id}>{s.name} ({s.allowedHost})</option>)}</select></label>
+          <label>Dış kimlik (ExternalId)<input value={pubExternalId} onChange={e => setPubExternalId(e.target.value)} /></label>
+          <label>Kurum adı<input value={pubInstitution} onChange={e => setPubInstitution(e.target.value)} /></label>
+          <label>Kadro unvanı<input value={pubTitle} onChange={e => setPubTitle(e.target.value)} /></label>
+          <label>Şehir<input value={pubCity} onChange={e => setPubCity(e.target.value)} /></label>
+          <label>KPSS puan türü<input value={pubScoreType} onChange={e => setPubScoreType(e.target.value)} /></label>
+          <label>Minimum puan<input type="number" min="0" max="100" step="0.01" value={pubMinScore} onChange={e => setPubMinScore(e.target.value)} /></label>
+          <label>Başvuru süresi (gün)<input type="number" min="1" max="365" value={pubDeadlineDays} onChange={e => setPubDeadlineDays(e.target.value)} /></label>
+          <label className="wide">Resmi HTTPS duyuru bağlantısı<input placeholder="https://..." value={pubUrl} onChange={e => setPubUrl(e.target.value)} /></label>
+        </div>
+        {addManualPublicJob.isError && <div className="error-box">{addManualPublicJob.error.message}</div>}
+        <button className="button primary" disabled={!pubSourceId || !pubExternalId || !pubInstitution || !pubTitle || !pubCity || !pubUrl || addManualPublicJob.isPending} onClick={() => addManualPublicJob.mutate()}>Kamu ilanını kaydet</button>
       </section>
       <section className="profile-form"><h2>Özel sektör ilanları (Son 20)</h2>
         {jobs.data?.map(j => <div className="history-row" key={j.id}><strong>{j.title}</strong><span>{j.company}</span>

@@ -57,7 +57,8 @@ public static class JobRules
     }
 }
 
-public sealed record SourceInput(string Code, string Name, string AllowedHost, JobSourceMode Mode, bool IsEnabled);
+public sealed record SourceInput(string Code, string Name, string AllowedHost, JobSourceMode Mode, bool IsEnabled,
+    string? FeedUrl = null, JobKind TargetKind = JobKind.Private);
 public sealed record JobInput(Guid SourceId, string ExternalId, string Title, string Company, string Description,
     string Location, string? SalaryRange, string EmploymentType, string WorkModel, string? ExperienceLevel,
     string[] RequiredSkills, string[] PreferredSkills, string OriginalUrl, DateTimeOffset PublishedAt,

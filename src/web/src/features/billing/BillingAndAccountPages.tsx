@@ -43,7 +43,7 @@ export function BillingHistoryPage() {
         <section className="profile-form"><h2><Receipt size={19} /> Ödemeler</h2>
           {billing.data.payments.length === 0 ? <p className="muted">Henüz ödeme kaydı bulunmuyor.</p> :
             billing.data.payments.map(p => <div className="history-row" key={p.id}>
-              <strong>{p.planName} ({p.period === 'yearly' ? 'Yıllık' : 'Aylık'})</strong>
+              <strong>{p.planName} ({p.period === 'yearly' ? 'Yıllık' : p.period === 'one_time' ? 'Tek seferlik' : 'Aylık'})</strong>
               <span>{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: p.currency }).format(p.amount)} · {p.provider}</span>
               <span>{p.status} · {dateText(p.createdAt)}</span>
             </div>)}

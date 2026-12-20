@@ -228,7 +228,13 @@ class _SubscriptionPaywallScreenState extends ConsumerState<SubscriptionPaywallS
                 final p = asMap(e);
                 final prices = asList(p['prices']).map((pr) {
                   final pm = asMap(pr);
-                  return '${pm['amount']} ${pm['currency']} / ${pm['period']}';
+                  final periodLabel = switch (pm['period']) {
+                    'monthly' => 'Aylık',
+                    'yearly' => 'Yıllık',
+                    'one_time' => 'Tek seferlik (30 gün)',
+                    _ => pm['period']?.toString() ?? '',
+                  };
+                  return '${pm['amount']} ${pm['currency']} / $periodLabel';
                 }).join(' · ');
                 return Card(
                   margin: const EdgeInsets.only(bottom: 10),

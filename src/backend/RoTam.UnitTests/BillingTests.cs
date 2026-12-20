@@ -58,4 +58,21 @@ public sealed class BillingTests
         Assert.Equal(SubscriptionStatus.Refunded, sub.Status);
         Assert.False(sub.HasAccess(Now.AddDays(11)));
     }
+
+    [Fact]
+    public void OneTimePurchaseGrants30DaysWithoutAutoRenew()
+    {
+        var (sub, pay, price) = Setup("one_time");
+        price.Amount = 99m;
+        pay.Amount = 99m;
+        var ev = new VerifiedPaymentEvent("iyzico", "ev-once", "tok-1", null, PaymentWebhookKind.Succeeded, 99m, "TRY", Now);
+        SubscriptionLifecycle.ApplyPaymentEvent(sub, pay, price, ev, Now);
+
+        Assert.Equal(SubscriptionStatus.Active, sub.Status);
+        Assert.False(sub.AutoRenew);
+        Assert.Null(sub.RenewalDate);
+        Assert.Equal(Now.AddDays(30), sub.EndDate);
+        Assert.True(sub.HasAccess(Now.AddDays(29)));
+        Assert.False(sub.HasAccess(Now.AddDays(30)));
+    }
 }

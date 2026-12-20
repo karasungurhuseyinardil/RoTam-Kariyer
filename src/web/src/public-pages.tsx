@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, Compass, GraduationCap, Layers3, Sparkles, Target } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -54,9 +55,34 @@ const featureNames: Record<string, string> = {
   roadmap: 'Kariyer yol haritası', applications: 'Başvuru takibi', ai_chat: 'RoTam AI',
   interview: 'Mülakat simülasyonu', advanced_filters: 'Gelişmiş filtreler', career_report: 'Kariyer raporu',
 }
+const planMeta: Record<string, { badge: string; summary: string }> = {
+  starter: {
+    badge: 'Temel keşif',
+    summary: 'İlanları keşfetmek, kaydetmek ve temel CV/eşleşme analizi almak isteyenler için uygun giriş paketi.',
+  },
+  professional: {
+    badge: 'En çok tercih edilen',
+    summary: 'KPSS uygunluk, RoTam AI sohbet, WhatsApp asistanı ve başvuru takibiyle aktif iş arayanlar için tam destek.',
+  },
+  premium: {
+    badge: 'Tam kariyer koçluğu',
+    summary: 'Yüksek AI kotası, mülakat simülasyonu, gelişmiş filtreler ve detaylı kariyer raporuyla maksimum hazırlık.',
+  },
+}
+const periodLabels: Record<string, string> = {
+  monthly: 'Aylık',
+  yearly: 'Yıllık (2 ay avantajlı)',
+  one_time: 'Tek seferlik (30 gün)',
+}
+const periodSuffix: Record<string, string> = {
+  monthly: 'ay',
+  yearly: 'yıl',
+  one_time: '30 gün · yenilemesiz',
+}
 export function Pricing() {
   const { state } = useAuth()
   const navigate = useNavigate()
+  const [period, setPeriod] = useState<'monthly' | 'yearly' | 'one_time'>('monthly')
   const plans = useQuery({ queryKey: ['plans'], queryFn: () => api<Plan[]>('/plans'), retry: false })
   const checkout = useMutation({
     mutationFn: (planPriceId: string) => api<{ redirectUrl: string | null }>('/billing/checkout', {
@@ -65,24 +91,41 @@ export function Pricing() {
     onSuccess: data => { if (data.redirectUrl) window.location.assign(data.redirectUrl) },
   })
   return <main className="page-wrap container">
-    <div className="page-heading centered"><div className="kicker">ÜYELİK</div><h1>Kariyerine uygun paket</h1><p>Özellikleri karşılaştır ve ihtiyaçlarına uygun üyeliği incele.</p></div>
+    <div className="page-heading centered"><div className="kicker">ÜYELİK</div><h1>Kariyerine uygun paket</h1>
+      <p>Türkiye şartlarına uygun erişilebilir fiyatlarla ihtiyacın olan etki düzeyini seç.</p></div>
+    <div className="job-tabs" style={{ justifyContent: 'center', marginBottom: 24 }} role="tablist" aria-label="Ödeme dönemi">
+      {(['monthly', 'yearly', 'one_time'] as const).map(p => (
+        <button key={p} role="tab" aria-selected={period === p} className={period === p ? 'selected' : ''} onClick={() => setPeriod(p)}>
+          {periodLabels[p]}
+        </button>
+      ))}
+    </div>
     {checkout.isError && <div className="error-box" style={{ marginBottom: 18 }}>{checkout.error.message}</div>}
     {plans.isPending ? <div className="skeleton-grid">{[1, 2, 3].map(n => <div className="skeleton" key={n} />)}</div> :
       plans.isError ? <div className="notice"><p>Paket bilgileri şu anda alınamıyor. API bağlantısını kontrol edin.</p><button className="button secondary" onClick={() => plans.refetch()}>Tekrar dene</button></div> :
       !plans.data?.length ? <div className="notice">Henüz etkin paket bulunmuyor.</div> :
-      <div className="pricing-grid">{plans.data.map(plan => <article className={'price-card ' + (plan.code === 'professional' ? 'highlight' : '')} key={plan.id}>
-        <span className="feature-icon blue"><Layers3 size={22} /></span><h2>{plan.name}</h2>
-        <div className="price-line">{plan.prices.length ? plan.prices.map(p => <div key={p.period}>
-          <strong>{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: p.currency }).format(p.amount)}</strong> / {p.period === 'yearly' ? 'yıl' : p.period === 'monthly' ? 'ay' : p.period}
-          <div style={{ marginTop: 8 }}>
-            <button className="button primary" disabled={checkout.isPending} onClick={() => state === 'member' ? checkout.mutate(p.id) : navigate('/kayit')}>
-              {state === 'member' ? `${p.period === 'yearly' ? 'Yıllık' : 'Aylık'} satın al` : 'Kayıt olup başla'} <ArrowRight size={15} />
-            </button>
-          </div>
-        </div>) : <span>Fiyat henüz tanımlanmadı</span>}</div>
-        <ul>{plan.features.map(f => <li key={f.feature}><Check size={16} />{featureNames[f.feature] || f.feature}</li>)}</ul>
-        <Link className="button secondary" to="/panel/abonelik">Abonelik alanına git <ArrowRight size={16} /></Link>
-      </article>)}</div>}
+      <div className="pricing-grid">{plans.data.map(plan => {
+        const meta = planMeta[plan.code]
+        const activePrice = plan.prices.find(p => p.period === period) || plan.prices[0]
+        return <article className={'price-card ' + (plan.code === 'professional' ? 'highlight' : '')} key={plan.id}>
+          <span className="feature-icon blue"><Layers3 size={22} /></span>
+          {meta && <small className="muted" style={{ fontWeight: 700 }}>{meta.badge}</small>}
+          <h2>{plan.name}</h2>
+          {meta && <p className="muted" style={{ fontSize: 14, marginTop: 4 }}>{meta.summary}</p>}
+          <div className="price-line">{activePrice ? <div>
+            <strong>{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: activePrice.currency }).format(activePrice.amount)}</strong> / {periodSuffix[activePrice.period] || activePrice.period}
+            <div style={{ marginTop: 10 }}>
+              <button className="button primary full" disabled={checkout.isPending} onClick={() => state === 'member' ? checkout.mutate(activePrice.id) : navigate('/kayit')}>
+                {state === 'member' ? `${periodLabels[activePrice.period]?.split(' ')[0] || ''} seç ve başla` : 'Kayıt olup başla'} <ArrowRight size={15} />
+              </button>
+            </div>
+          </div> : <span>Fiyat henüz tanımlanmadı</span>}</div>
+          <ul>{plan.features.map(f => <li key={f.feature}><Check size={16} />
+            <span>{featureNames[f.feature] || f.feature}{f.monthlyQuota !== null ? ` (${f.monthlyQuota}/ay)` : ''}</span>
+          </li>)}</ul>
+          <Link className="button secondary" to="/panel/abonelik">Abonelik alanına git <ArrowRight size={16} /></Link>
+        </article>
+      })}</div>}
   </main>
 }
 

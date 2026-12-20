@@ -650,6 +650,10 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<string>("FeedUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("boolean");
 
@@ -667,12 +671,50 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("TargetKind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Code")
                         .IsUnique();
 
                     b.ToTable("JobSources");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000001"),
+                            AllowedHost = "remotive.com",
+                            Code = "remotive",
+                            FeedUrl = "https://remotive.com/api/remote-jobs?limit=50",
+                            IsEnabled = true,
+                            Mode = "AuthorizedApi",
+                            Name = "Remotive Uzaktan İlanlar",
+                            TargetKind = "Private"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000002"),
+                            AllowedHost = "www.arbeitnow.com",
+                            Code = "arbeitnow",
+                            FeedUrl = "https://www.arbeitnow.com/api/job-board-api",
+                            IsEnabled = true,
+                            Mode = "AuthorizedApi",
+                            Name = "Arbeitnow Teknoloji & Uzaktan İlanlar",
+                            TargetKind = "Private"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000003"),
+                            AllowedHost = "www.resmigazete.gov.tr",
+                            Code = "resmi-gazete",
+                            IsEnabled = false,
+                            Mode = "AuthorizedApi",
+                            Name = "Resmî Gazete Personel Duyuruları (RSS)",
+                            TargetKind = "Public"
+                        });
                 });
 
             modelBuilder.Entity("RoTam.Domain.KpssExamScore", b =>
@@ -1087,6 +1129,89 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Prices");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("30000000-0000-0000-0000-000000000001"),
+                            Amount = 79m,
+                            Currency = "TRY",
+                            IsActive = true,
+                            Period = "monthly",
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("30000000-0000-0000-0000-000000000002"),
+                            Amount = 790m,
+                            Currency = "TRY",
+                            IsActive = true,
+                            Period = "yearly",
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("30000000-0000-0000-0000-000000000003"),
+                            Amount = 99m,
+                            Currency = "TRY",
+                            IsActive = true,
+                            Period = "one_time",
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000001")
+                        },
+                        new
+                        {
+                            Id = new Guid("30000000-0000-0000-0000-000000000004"),
+                            Amount = 149m,
+                            Currency = "TRY",
+                            IsActive = true,
+                            Period = "monthly",
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("30000000-0000-0000-0000-000000000005"),
+                            Amount = 1490m,
+                            Currency = "TRY",
+                            IsActive = true,
+                            Period = "yearly",
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("30000000-0000-0000-0000-000000000006"),
+                            Amount = 179m,
+                            Currency = "TRY",
+                            IsActive = true,
+                            Period = "one_time",
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000002")
+                        },
+                        new
+                        {
+                            Id = new Guid("30000000-0000-0000-0000-000000000007"),
+                            Amount = 249m,
+                            Currency = "TRY",
+                            IsActive = true,
+                            Period = "monthly",
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("30000000-0000-0000-0000-000000000008"),
+                            Amount = 2490m,
+                            Currency = "TRY",
+                            IsActive = true,
+                            Period = "yearly",
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000003")
+                        },
+                        new
+                        {
+                            Id = new Guid("30000000-0000-0000-0000-000000000009"),
+                            Amount = 299m,
+                            Currency = "TRY",
+                            IsActive = true,
+                            Period = "one_time",
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000003")
+                        });
                 });
 
             modelBuilder.Entity("RoTam.Domain.ProfileAnalysis", b =>

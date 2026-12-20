@@ -74,6 +74,8 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
         model.Entity<JobSource>().HasIndex(x => x.Code).IsUnique();
         model.Entity<JobSource>().Property(x => x.Code).HasMaxLength(80);
         model.Entity<JobSource>().Property(x => x.AllowedHost).HasMaxLength(253);
+        model.Entity<JobSource>().Property(x => x.FeedUrl).HasMaxLength(500);
+        model.Entity<JobSource>().Property(x => x.TargetKind).HasConversion<string>();
         model.Entity<JobSource>().Property(x => x.Mode).HasConversion<string>();
         model.Entity<JobListing>().HasOne<JobSource>().WithMany().HasForeignKey(x => x.SourceId);
         model.Entity<JobListing>().Property(x => x.ExternalId).HasMaxLength(200);
@@ -227,5 +229,66 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 model.Entity<PlanFeature>().HasData(new { PlanId = plan.Id, Feature = feature, MonthlyQuota = quota });
             }
         }
+
+        // Başlangıç Türkiye pazarı için erişilebilir 3 kademeli fiyatlandırma (Admin panelden güncellenebilir)
+        (Guid PlanId, decimal Monthly, decimal Yearly, decimal OneTime)[] defaultPrices =
+        [
+            (plans[0].Id, 79m, 790m, 99m),
+            (plans[1].Id, 149m, 1490m, 179m),
+            (plans[2].Id, 249m, 2490m, 299m),
+        ];
+        var priceIndex = 1;
+        foreach (var entry in defaultPrices)
+        {
+            foreach (var (period, amount) in new[] { ("monthly", entry.Monthly), ("yearly", entry.Yearly), ("one_time", entry.OneTime) })
+            {
+                model.Entity<PlanPrice>().HasData(new
+                {
+                    Id = Guid.Parse($"30000000-0000-0000-0000-{priceIndex:D12}"),
+                    entry.PlanId,
+                    Period = period,
+                    Amount = amount,
+                    Currency = "TRY",
+                    IsActive = true
+                });
+                priceIndex++;
+            }
+        }
+
+        // Otomatik zamanlanmış çekim için yetkili/açık kaynak tanımları
+        model.Entity<JobSource>().HasData(
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000001"),
+                Code = "remotive",
+                Name = "Remotive Uzaktan İlanlar",
+                AllowedHost = "remotive.com",
+                FeedUrl = (string?)"https://remotive.com/api/remote-jobs?limit=50",
+                TargetKind = JobKind.Private,
+                Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = true
+            },
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000002"),
+                Code = "arbeitnow",
+                Name = "Arbeitnow Teknoloji & Uzaktan İlanlar",
+                AllowedHost = "www.arbeitnow.com",
+                FeedUrl = (string?)"https://www.arbeitnow.com/api/job-board-api",
+                TargetKind = JobKind.Private,
+                Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = true
+            },
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000003"),
+                Code = "resmi-gazete",
+                Name = "Resmî Gazete Personel Duyuruları (RSS)",
+                AllowedHost = "www.resmigazete.gov.tr",
+                FeedUrl = (string?)null,
+                TargetKind = JobKind.Public,
+                Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = false
+            });
     }
 }

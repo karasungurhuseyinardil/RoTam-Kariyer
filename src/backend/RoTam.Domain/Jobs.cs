@@ -9,6 +9,8 @@ public sealed class JobSource
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
     public string AllowedHost { get; set; } = "";
+    public string? FeedUrl { get; set; }
+    public JobKind TargetKind { get; set; } = JobKind.Private;
     public JobSourceMode Mode { get; set; }
     public bool IsEnabled { get; set; }
     public DateTime? LastSyncAt { get; set; }

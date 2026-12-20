@@ -93,8 +93,8 @@ public static class AdminEndpoints
 
         admin.MapPost("/plans/{planId:guid}/prices", async (Guid planId, PlanPriceCreateInput input, ClaimsPrincipal actor, CareerDbContext db, IDistributedCache cache, CancellationToken ct) =>
         {
-            if (input.Period is not ("monthly" or "yearly") || input.Amount <= 0 || string.IsNullOrWhiteSpace(input.Currency) || input.Currency.Length > 10)
-                return Problem(400, "Dönem (monthly/yearly), pozitif tutar ve para birimi girin.");
+            if (input.Period is not ("monthly" or "yearly" or "one_time") || input.Amount <= 0 || string.IsNullOrWhiteSpace(input.Currency) || input.Currency.Length > 10)
+                return Problem(400, "Dönem (monthly/yearly/one_time), pozitif tutar ve para birimi girin.");
             if (!await db.Plans.AnyAsync(p => p.Id == planId, ct)) return Results.NotFound();
             if (await db.Prices.AnyAsync(p => p.PlanId == planId && p.Period == input.Period, ct))
                 return Problem(409, "Bu plan ve dönem için fiyat zaten tanımlı.");
