@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, CreditCard, Download, KeyRound, Receipt, ShieldAlert, Sparkles, Trash2 } from 'lucide-react'
+import { CheckCircle2, ClipboardList, CreditCard, Download, FileText, GraduationCap, KeyRound, MessageCircle, Receipt, ShieldAlert, Sparkles, Target, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../../api'
 import { useAuth, useMembership } from '../../auth'
@@ -16,24 +16,72 @@ type SessionRow = { id: string; familyId: string; expiresAt: string }
 
 const dateText = (v: string) => new Date(v).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })
 
+const featureVisuals: Record<string, { icon: typeof Sparkles; tone: string; label?: string; summary?: string }> = {
+  career_matching: {
+    icon: Target,
+    tone: 'blue',
+    label: 'AI İş Eşleştirme & Filtreleme',
+    summary: 'Beceri, deneyim, maaş beklentisi ve çalışma modeline göre özel sektör ilanlarıyla uyum puanını ve eksik alanlarını gör.',
+  },
+  kpss_eligibility: {
+    icon: GraduationCap,
+    tone: 'teal',
+    label: 'KPSS Uygunluk & Simülasyon',
+    summary: 'Puan türün, öğrenim düzeyin ve nitelik kodlarınla kamu kadrolarına ön uygunluğunu kontrol et, tercih simülasyonu yap.',
+  },
+  cv_analysis: {
+    icon: FileText,
+    tone: 'purple',
+    label: 'Şifreli CV Analizi & Rapor',
+    summary: 'PDF veya DOCX özgeçmişini güvenle sakla; teknik becerilerini, güçlü yönlerini ve kariyer raporunu otomatik oluştur.',
+  },
+  ai_chat: {
+    icon: Sparkles,
+    tone: 'blue',
+    label: 'RoTam AI, Yol Haritası & Mülakat',
+    summary: 'İlanları karşılaştır, 30-60-90 günlük gelişim planı çıkar ve hedef pozisyona özel mülakat provası yap.',
+  },
+  applications: {
+    icon: ClipboardList,
+    tone: 'teal',
+    label: 'Başvuru Takibi & Kayıtlı İlanlar',
+    summary: 'Beğendiğin kamu ve özel sektör ilanlarını kaydet; başvuru aşamalarını ve mülakat notlarını tek yerden takip et.',
+  },
+  whatsapp: {
+    icon: MessageCircle,
+    tone: 'purple',
+    label: 'WhatsApp Asistanı & Bildirimler',
+    summary: 'Doğrulanmış WhatsApp hattından kariyer sorularını sor, profiline uyan yeni ilanlar yayımlandığında anında haber al.',
+  },
+}
+const curatedCodes = ['career_matching', 'kpss_eligibility', 'cv_analysis', 'ai_chat', 'applications', 'whatsapp']
+
 export function FeaturesPage() {
   const { isPaidMember, isCheckingMembership } = useMembership()
   const list = useQuery({ queryKey: ['features'], queryFn: () => api<FeatureItem[]>('/features') })
   const showFallback = !isPaidMember && !isCheckingMembership && (list.isError || (list.isSuccess && !list.data?.length))
-  const items = list.data?.length ? list.data : (showFallback ? DEMO_FEATURES : [])
+  const rawItems = list.data?.length ? list.data : (showFallback ? DEMO_FEATURES : [])
+  const items = curatedCodes
+    .map(code => rawItems.find(f => f.code === code) ?? (showFallback ? DEMO_FEATURES.find(f => f.code === code) : undefined))
+    .filter((f): f is FeatureItem => !!f)
+    .slice(0, 6)
   return <main className="container page-wrap">
     <div className="page-heading centered"><div className="kicker">ÖZELLİKLER</div>
       <h1>Kariyerin için uçtan uca akıllı araçlar</h1>
-      <p>Kamu ve özel sektör iş arayanlar için tasarlanan tüm modülleri keşfet.</p></div>
+      <p>Kamu ve özel sektör iş arayanlar için tasarlanan temel modülleri keşfet.</p></div>
     <SlowLoadingNotice active={list.isPending && !showFallback} />
     {list.isPending && !items.length ? <div className="skeleton-grid">{[1, 2, 3].map(n => <div className="skeleton" key={n} />)}</div> :
       list.isError && !showFallback ? <div className="notice"><p>Özellik listesi alınamadı.</p><button className="button secondary" onClick={() => list.refetch()}>Tekrar dene</button></div> :
-      <div className="feature-grid">{items.map(f => <article className="feature-card" key={f.code}>
-        <span className="feature-icon blue"><Sparkles size={21} /></span>
-        <small className="muted">{f.category}</small>
-        <h3>{f.name}</h3>
-        <p>{f.description}</p>
-      </article>)}</div>}
+      <div className="feature-grid">{items.map(f => {
+        const visual = featureVisuals[f.code] || { icon: Sparkles, tone: 'blue' }
+        const Icon = visual.icon
+        return <article className="feature-card" key={f.code}>
+          <span className={'feature-icon ' + visual.tone}><Icon size={22} /></span>
+          <small className="muted" style={{ display: 'block', marginTop: 12 }}>{f.category}</small>
+          <h3>{visual.label || f.name}</h3>
+          <p>{visual.summary || f.description}</p>
+        </article>
+      })}</div>}
     <div className="center-note"><Link className="button primary" to="/paketler">Paketleri karşılaştır</Link></div>
   </main>
 }
