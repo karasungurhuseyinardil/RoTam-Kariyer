@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, Compass, GraduationCap, Layers3, Sparkles, Target } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, type Plan } from './api'
-import { HeroArtwork } from './components'
+import { HeroArtwork, SlowLoadingNotice } from './components'
 import { useAuth } from './auth'
 
 const features = [
@@ -101,6 +101,7 @@ export function Pricing() {
       ))}
     </div>
     {checkout.isError && <div className="error-box" style={{ marginBottom: 18 }}>{checkout.error.message}</div>}
+    <SlowLoadingNotice active={plans.isPending} />
     {plans.isPending ? <div className="skeleton-grid">{[1, 2, 3].map(n => <div className="skeleton" key={n} />)}</div> :
       plans.isError ? <div className="notice"><p>Paket bilgileri şu anda alınamıyor. API bağlantısını kontrol edin.</p><button className="button secondary" onClick={() => plans.refetch()}>Tekrar dene</button></div> :
       !plans.data?.length ? <div className="notice">Henüz etkin paket bulunmuyor.</div> :

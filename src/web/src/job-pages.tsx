@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Bookmark, BriefcaseBusiness, Building2, Calendar
 import { Link, useParams } from 'react-router-dom'
 import { api, ApiError } from './api'
 import { useAuth } from './auth'
+import { SlowLoadingNotice } from './components'
 
 export const educationNames: Record<string, string> = {
   Secondary: 'Ortaöğretim', Associate: 'Ön lisans', Bachelor: 'Lisans', Graduate: 'Lisansüstü',
@@ -83,6 +84,7 @@ export function JobDiscover() {
         setDraft(empty); setFilters(empty); setPage(1)
       }}>Temizle</button>}
     </form>
+    <SlowLoadingNotice active={result.isPending} />
     {result.isPending ? <div className="job-list">{[1, 2, 3].map(n => <div className="skeleton" key={n} />)}</div> :
       result.isError ? (result.error instanceof ApiError && result.error.status === 403
         ? <div className="notice"><p>Gelişmiş ilan filtreleme için Premium üyelik paketi gerekiyor.</p><Link className="button secondary" to="/paketler">Paketleri incele</Link></div>

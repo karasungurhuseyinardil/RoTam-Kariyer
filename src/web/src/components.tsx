@@ -13,6 +13,16 @@ export function ThemeToggle() {
     {dark ? <Sun size={17} /> : <Moon size={17} />}
   </button>
 }
+export function SlowLoadingNotice({ active }: { active: boolean }) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (!active) { setSlow(false); return }
+    const timer = setTimeout(() => setSlow(true), 3500)
+    return () => clearTimeout(timer)
+  }, [active])
+  if (!active || !slow) return null
+  return <div className="notice subdued" style={{ marginBottom: 14 }}>Sunucu uyandırılıyor; ilk yanıt 30–60 saniye sürebilir…</div>
+}
 
 export function Mark({ size = 38 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">

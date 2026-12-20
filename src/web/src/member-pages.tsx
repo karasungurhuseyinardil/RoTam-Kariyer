@@ -70,18 +70,29 @@ function LoadError({ retry }: { retry: () => void }) {
 }
 export function Dashboard() {
   const profile = useProfile(), subscriptions = useSubscriptions()
+  const account = useQuery({ queryKey: ['me', 'account'], queryFn: () => api<AccountSummary>('/me/account'), retry: false })
+  const notifications = useQuery({ queryKey: ['notifications', 1], queryFn: () => api<{ id: string; readAt: string | null }[]>('/me/notifications?page=1'), retry: false })
   const current = currentSubscription(subscriptions.data)
+  const unreadCount = notifications.data?.filter(n => !n.readAt).length ?? 0
   return <>
     <div className="member-heading"><div className="kicker">ÇALIŞMA ALANI</div><h1>{profile.data?.fullName ? 'Merhaba, ' + profile.data.fullName : 'Kariyer panelin'}</h1><p>Kariyer rotanın güncel durumunu buradan takip edebilirsin.</p></div>
-    <div className="member-banner"><span className="banner-icon"><Compass size={32} /></span><div><h2>Kariyer pusulanı hazırla</h2><p>Profil bilgilerini güncelleyerek kariyer hedeflerini bir araya getir.</p></div><Link className="button primary" to="/panel/profil">Profili düzenle <ArrowRight size={17} /></Link></div>
+    <div className="member-banner"><span className="banner-icon"><Compass size={32} /></span><div><h2>Kariyer pusulanı hazırla</h2><p>Profil bilgilerini güncelleyerek yapay zekâ eşleştirmelerini güçlendir.</p></div><Link className="button primary" to="/panel/profil">Profili düzenle <ArrowRight size={17} /></Link></div>
     <div className="dashboard-grid">
       <article className="dashboard-card"><span className="feature-icon blue"><UserRound size={23} /></span><h2>Kariyer profilim</h2>
         {profile.isPending ? <div className="skeleton small" /> : profile.isError ? <LoadError retry={profile.refetch} /> :
-          <><p>{profile.data ? 'Profil bilgilerin kaydedildi.' : 'Henüz bir kariyer profili oluşturmadın.'}</p><Link className="text-link" to="/panel/profil">Profili aç <ChevronRight size={17} /></Link></>}
+          <><p>{profile.data ? `${profile.data.city || 'Şehir belirtilmedi'} · ${profile.data.experienceMonths ?? 0} ay deneyim` : 'Henüz bir kariyer profili oluşturmadın.'}</p><Link className="text-link" to="/panel/profil">Profili aç <ChevronRight size={17} /></Link></>}
       </article>
       <article className="dashboard-card"><span className="feature-icon teal"><CreditCard size={23} /></span><h2>Üyelik durumum</h2>
         {subscriptions.isPending ? <div className="skeleton small" /> : subscriptions.isError ? <LoadError retry={subscriptions.refetch} /> :
-          <><p>{current ? 'Aktif üyeliğin bulunuyor.' : 'Şu anda aktif bir üyeliğin bulunmuyor.'}</p><Link className="text-link" to="/panel/abonelik">Aboneliği incele <ChevronRight size={17} /></Link></>}
+          <><p>{account.data?.activePlan ? `${account.data.activePlan.name} · Bitiş ${new Date(account.data.activePlan.endDate).toLocaleDateString('tr-TR')}` : current ? 'Aktif üyeliğin bulunuyor.' : 'Şu anda aktif bir üyeliğin bulunmuyor.'}</p><Link className="text-link" to="/panel/abonelik">Aboneliği incele <ChevronRight size={17} /></Link></>}
+      </article>
+      <article className="dashboard-card"><span className="feature-icon blue"><Bookmark size={23} /></span><h2>Takip ve başvurular</h2>
+        <p>Kayıtlı ilanlarını ve başvuru aşamalarını tek listeden yönet.</p>
+        <div className="inline-actions"><Link className="text-link" to="/panel/kayitli-ilanlar">Kayıtlı ilanlar</Link><Link className="text-link" to="/panel/basvurular">Başvurularım</Link></div>
+      </article>
+      <article className="dashboard-card"><span className="feature-icon teal"><Bell size={23} /></span><h2>Bildirimler & RoTam AI</h2>
+        <p>{unreadCount > 0 ? `${unreadCount} okunmamış ilanın veya duyurun var.` : 'Yeni ilan önerileri ve RoTam AI asistanı hazır.'}</p>
+        <div className="inline-actions"><Link className="text-link" to="/panel/bildirimler">Bildirimler</Link><Link className="text-link" to="/panel/ai">RoTam AI</Link></div>
       </article>
     </div>
     <div className="notice subdued"><strong>İlan keşfi</strong><p>Kamu ve özel sektör ilanlarını kaynaklarıyla incele.</p><Link className="text-link" to="/ilanlar">İlanlara git <ArrowRight size={16} /></Link></div>
