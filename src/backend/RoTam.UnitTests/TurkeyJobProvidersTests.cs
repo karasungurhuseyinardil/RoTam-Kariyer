@@ -118,4 +118,33 @@ public sealed class TurkeyJobProvidersTests
         var job = Assert.Single(JoobleJobProvider.Parse(Source("jooble-tr", "tr.jooble.org"), "asci-mutfak", doc.RootElement, Now));
         Assert.Equal(("-123", "Aşçı", "asci-mutfak", null), (job.ExternalId, job.Title, job.Category, job.SalaryRange));
     }
+
+    [Fact]
+    public void GreenhouseKeepsTurkeyJobsAndDecodesContent()
+    {
+        using var doc = JsonDocument.Parse("""
+            {"jobs":[
+              {"id":12,"title":"Game Developer","location":{"name":"Istanbul, Turkey"},"content":"&lt;p&gt;Oyun geliştir&lt;/p&gt;","first_published":"2026-12-01T10:00:00-05:00"},
+              {"id":13,"title":"Artist","location":{"name":"Paris"},"content":""}]}
+            """);
+        Assert.Equal([12L], GreenhouseJobProvider.TurkeyIds(doc.RootElement));
+        var job = GreenhouseJobProvider.ParseDetail(Source("greenhouse-tr", "job-boards.greenhouse.io"), "rollic", "Rollic",
+            doc.RootElement.GetProperty("jobs")[0], Now)!;
+        Assert.Equal("https://job-boards.greenhouse.io/rollic/jobs/12", job.OriginalUrl);
+        Assert.Equal("Oyun geliştir", job.Description.Trim());
+        Assert.True(job.PublishedAt < Now);
+    }
+
+    [Fact]
+    public void AshbyUsesSecondaryLocationAndSkipsUnlistedOrForeignLinks()
+    {
+        using var doc = JsonDocument.Parse("""
+            {"jobs":[
+              {"id":"a","title":"Engineer","location":"Paris","secondaryLocations":[{"location":"Istanbul"}],"isListed":true,"workplaceType":"Hybrid","jobUrl":"https://jobs.ashbyhq.com/voodoo/a","descriptionPlain":"Metin"},
+              {"id":"b","title":"Hidden","location":"Istanbul","isListed":false,"jobUrl":"https://jobs.ashbyhq.com/voodoo/b"},
+              {"id":"c","title":"Foreign","location":"Istanbul","isListed":true,"jobUrl":"https://example.com/c"}]}
+            """);
+        var job = Assert.Single(AshbyJobProvider.Parse(Source("ashby-tr", "jobs.ashbyhq.com"), "Voodoo", doc.RootElement, Now));
+        Assert.Equal(("a", "Istanbul", "Hibrit"), (job.ExternalId, job.Location, job.WorkModel));
+    }
 }

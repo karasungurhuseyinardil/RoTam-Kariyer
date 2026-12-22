@@ -8,7 +8,7 @@ import { useAuth, useMembership } from './auth'
 import { DEMO_PLANS } from './demoData'
 
 const features = [
-  { icon: BriefcaseBusiness, name: 'İlanlar tek listede', text: 'Özel sektör fırsatlarını ve kamu duyurularını orijinal bağlantıları ve son kontrol tarihleriyle incele.', color: 'blue' },
+  { icon: BriefcaseBusiness, name: 'İlanlar tek listede', text: 'Özel sektör fırsatlarını ve kamu duyurularını kaynakları ve son kontrol tarihleriyle incele.', color: 'blue' },
   { icon: GraduationCap, name: 'KPSS koşul kontrolü', text: 'Puan türün, öğrenim düzeyin ve nitelik kodlarınla hangi kadrolara başvurabileceğini kılavuz karmaşası olmadan gör.', color: 'teal' },
   { icon: Sparkles, name: 'RoTam AI desteği', text: 'CV veya profilindeki eksikleri fark et, ilanlara neden uyduğunu gör ve başvurularını düzenli takip et.', color: 'purple' },
 ]
@@ -25,7 +25,8 @@ export function Home() {
             <Link className="button primary large" to={state === 'member' ? '/panel' : '/kayit'}>{state === 'member' ? 'Panelime geç' : 'Ücretsiz hesap aç'} <ArrowRight size={18} /></Link>
             <Link className="button secondary large" to="/ilanlar">İlanlara göz at</Link>
           </div>
-          <div className="hero-note"><span className="note-icon"><Check size={13} /></span> Kayıt ve ilan keşfi herkese açık; kişiselleştirilmiş araçlar paketlerle açılır.</div>
+          <p style={{ fontSize: 15 }}>Eleman mı arıyorsun? <Link className="text-link" to="/ilan-ver">Ücretsiz ilan ver <ArrowRight size={15} /></Link></p>
+          <div className="hero-note"><span className="note-icon"><Check size={13} /></span> Kayıt ücretsiz; ilanlar ve kişisel araçlar üyelik paketiyle açılır.</div>
         </div>
         <HeroArtwork />
       </div>
@@ -53,7 +54,7 @@ export function Home() {
         <div className="faq-grid">
           <article className="feature-card">
             <h3>İlanlar nereden geliyor, sahte ilan var mı?</h3>
-            <p>Her ilan kaynağını, orijinal HTTPS bağlantısını ve son doğrulama tarihini taşır. İzinsiz veri çekimi yapılmaz; süresi dolan ilanlar listeden düşer.</p>
+            <p>İlanlar resmi kaynaklardan ve şirketlerin açık kariyer sayfalarından gelir, orijinal bağlantısını taşır. İşverenlerin doğrudan verdiği ilanlar yayından önce incelenir. Kapanan ilanlar geçmiş kayıtlara taşınır.</p>
           </article>
           <article className="feature-card">
             <h3>KPSS uygunluğu atanma garantisi verir mi?</h3>

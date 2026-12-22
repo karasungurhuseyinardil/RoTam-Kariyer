@@ -177,6 +177,10 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                 const SizedBox(height: 12),
                 if (job['description'] != null)
                   InfoCard(title: 'Açıklama', text: job['description'].toString()),
+                if (data['isOpen'] == false)
+                  const InfoCard(title: 'Bu ilan kapandı', text: 'Bilgiler geçmiş kayıt olarak gösteriliyor.')
+                else if (job['applyContact'] != null)
+                  InfoCard(title: 'Başvuru', text: job['applyContact'].toString()),
                 if (widget.kind == 'kamu') ...[
                   const SizedBox(height: 12),
                   InfoCard(

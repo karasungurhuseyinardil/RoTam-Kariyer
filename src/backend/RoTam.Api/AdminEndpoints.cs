@@ -196,7 +196,7 @@ public static class AdminEndpoints
 
         admin.MapPatch("/jobs/{id:guid}/active", async (Guid id, ActiveToggleInput input, ClaimsPrincipal actor, CareerDbContext db, CancellationToken ct) =>
         {
-            var changed = await db.Jobs.Where(j => j.Id == id).ExecuteUpdateAsync(s => s.SetProperty(j => j.IsActive, input.IsActive), ct);
+            var changed = await db.Jobs.Where(j => j.Id == id).ExecuteUpdateAsync(s => s.SetProperty(j => j.IsActive, input.IsActive).SetProperty(j => j.IsHidden, !input.IsActive), ct);
             if (changed == 0) return Results.NotFound();
             AddAudit(db, actor, "JobActiveToggled", "JobListing", id.ToString(), $"Özel ilan aktiflik={input.IsActive}");
             await db.SaveChangesAsync(ct);
@@ -212,7 +212,7 @@ public static class AdminEndpoints
 
         admin.MapPatch("/public-jobs/{id:guid}/active", async (Guid id, ActiveToggleInput input, ClaimsPrincipal actor, CareerDbContext db, CancellationToken ct) =>
         {
-            var changed = await db.PublicJobs.Where(j => j.Id == id).ExecuteUpdateAsync(s => s.SetProperty(j => j.IsActive, input.IsActive), ct);
+            var changed = await db.PublicJobs.Where(j => j.Id == id).ExecuteUpdateAsync(s => s.SetProperty(j => j.IsActive, input.IsActive).SetProperty(j => j.IsHidden, !input.IsActive), ct);
             if (changed == 0) return Results.NotFound();
             AddAudit(db, actor, "PublicJobActiveToggled", "PublicJobAnnouncement", id.ToString(), $"Kamu ilanı aktiflik={input.IsActive}");
             await db.SaveChangesAsync(ct);

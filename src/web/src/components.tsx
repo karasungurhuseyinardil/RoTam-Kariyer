@@ -72,7 +72,7 @@ export function Header() {
 
 export function Footer() {
   return <footer className="footer"><div className="container footer-inner"><Brand /><span>© 2026 RoTam Kariyer</span>
-    <div className="footer-links"><Link to="/paketler">Paketler</Link><Link to="/kullanim-kosullari">Kullanım koşulları</Link><Link to="/gizlilik">Gizlilik</Link><Link to="/kvkk">KVKK</Link></div>
+    <div className="footer-links"><Link to="/ilan-ver">Ücretsiz ilan ver</Link><Link to="/paketler">Paketler</Link><Link to="/kullanim-kosullari">Kullanım koşulları</Link><Link to="/gizlilik">Gizlilik</Link><Link to="/kvkk">KVKK</Link></div>
   </div></footer>
 }
 

@@ -533,7 +533,7 @@ input::placeholder, textarea::placeholder { color: var(--placeholder); }
 }
 .job-tabs button.selected { color: var(--blue); background: var(--soft-blue); border-color: var(--soft-blue-border); }
 .job-categories { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
-.job-categories button {
+.job-categories button, .job-categories > span {
   padding: 7px 13px;
   border: 1px solid var(--border);
   border-radius: 999px;

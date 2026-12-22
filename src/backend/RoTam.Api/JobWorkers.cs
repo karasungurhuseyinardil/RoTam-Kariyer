@@ -88,6 +88,8 @@ public sealed class JobMaintenance(CareerDbContext db)
             .ExecuteUpdateAsync(s => s.SetProperty(j => j.IsActive, false), ct);
         await db.PublicJobs.Where(j => j.IsActive && j.ApplicationDeadline <= now)
             .ExecuteUpdateAsync(s => s.SetProperty(j => j.IsActive, false), ct);
+        // İletişim bilgisi taşıyan, sonuçlanmış başvurular 30 gün sonra silinir.
+        await db.JobSubmissions.Where(x => x.Status != SubmissionStatus.Pending && x.ReviewedAt < now.AddDays(-30)).ExecuteDeleteAsync(ct);
         var expiredSubs = await db.Subscriptions
             .Where(s => (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled) && s.EndDate <= now)
             .ToListAsync(ct);

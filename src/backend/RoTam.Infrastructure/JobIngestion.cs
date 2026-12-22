@@ -48,7 +48,7 @@ public sealed class JobIngestion(CareerDbContext db)
         job.RequiredSkills = input.RequiredSkills; job.PreferredSkills = input.PreferredSkills;
         job.OriginalUrl = input.OriginalUrl; job.PublishedAt = input.PublishedAt.UtcDateTime;
         job.ApplicationDeadline = input.ApplicationDeadline?.UtcDateTime; job.LastVerifiedAt = input.LastVerifiedAt.UtcDateTime;
-        job.IsActive = input.IsActive;
+        job.IsActive = input.IsActive && !job.IsHidden;
         job.Category = JobCategories.Classify(JobKind.Private, input.Title) ?? input.Category;
         job.InTurkey = input.InTurkey ?? TurkishPlaces.IsInTurkey(input.Location);
     }
@@ -72,7 +72,7 @@ public sealed class JobIngestion(CareerDbContext db)
         job.HistoricalBaseScore = input.HistoricalBaseScore; job.QualificationCodes = input.QualificationCodes;
         job.SpecialConditions = input.SpecialConditions; job.RequirementsVerified = input.RequirementsVerified;
         job.StartDate = input.StartDate.UtcDateTime; job.ApplicationDeadline = input.ApplicationDeadline.UtcDateTime;
-        job.OriginalUrl = input.OriginalUrl; job.LastVerifiedAt = input.LastVerifiedAt.UtcDateTime; job.IsActive = input.IsActive;
+        job.OriginalUrl = input.OriginalUrl; job.LastVerifiedAt = input.LastVerifiedAt.UtcDateTime; job.IsActive = input.IsActive && !job.IsHidden;
         job.Category = JobCategories.Classify(JobKind.Public, input.Title);
     }
 }

@@ -64,7 +64,7 @@ public static class CareerIntelligenceAndKvkkEndpoints
         api.MapGet("/jobs/advanced", async (
             CareerDbContext db,
             string? q, string? city, string? workModel, string? employmentType,
-            decimal? minSalary, string? skill, string? category, bool? inTurkey, int? page, int? size,
+            decimal? minSalary, string? skill, string? category, bool? inTurkey, bool? past, int? page, int? size,
             CancellationToken ct) =>
         {
             if (q?.Length > 150 || city?.Length > 100 || workModel?.Length > 80 || employmentType?.Length > 80
@@ -74,8 +74,11 @@ public static class CareerIntelligenceAndKvkkEndpoints
             var now = DateTime.UtcNow;
             var query = from j in db.Jobs.AsNoTracking()
                 join s in db.JobSources.AsNoTracking() on j.SourceId equals s.Id
-                where j.IsActive && s.IsEnabled && (j.ApplicationDeadline == null || j.ApplicationDeadline > now)
+                where s.IsEnabled && !j.IsHidden
                 select new { Job = j, Source = s.Name };
+            query = past == true
+                ? query.Where(x => !x.Job.IsActive || x.Job.ApplicationDeadline <= now)
+                : query.Where(x => x.Job.IsActive && (x.Job.ApplicationDeadline == null || x.Job.ApplicationDeadline > now));
 
             if (!string.IsNullOrWhiteSpace(q)) { var p = Pattern(q); query = query.Where(x => EF.Functions.ILike(x.Job.Title, p, "\\") || EF.Functions.ILike(x.Job.Company, p, "\\")); }
             if (!string.IsNullOrWhiteSpace(city)) { var p = Pattern(city); query = query.Where(x => EF.Functions.ILike(x.Job.Location, p, "\\")); }

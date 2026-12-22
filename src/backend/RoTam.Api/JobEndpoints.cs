@@ -16,15 +16,18 @@ public static class JobEndpoints
     public static void MapJobEndpoints(this WebApplication app)
     {
         var api = app.MapGroup("/api/v1");
-        api.MapGet("/jobs", async (CareerDbContext db, string? q, string? city, string? category, bool? inTurkey, int? page, int? size, CancellationToken ct) =>
+        api.MapGet("/jobs", async (CareerDbContext db, string? q, string? city, string? category, bool? inTurkey, bool? past, int? page, int? size, CancellationToken ct) =>
         {
             if (q?.Length > 150 || city?.Length > 100 || page is < 1 or > 100000 || size is < 1 or > 100)
                 return Invalid("Arama ve sayfalama değerlerini kontrol edin.");
             var now = DateTime.UtcNow;
             var query = from j in db.Jobs.AsNoTracking()
                         join s in db.JobSources.AsNoTracking() on j.SourceId equals s.Id
-                        where j.IsActive && s.IsEnabled && (j.ApplicationDeadline == null || j.ApplicationDeadline > now)
+                        where s.IsEnabled && !j.IsHidden
                         select new { Job = j, Source = s.Name };
+            query = past == true
+                ? query.Where(x => !x.Job.IsActive || x.Job.ApplicationDeadline <= now)
+                : query.Where(x => x.Job.IsActive && (x.Job.ApplicationDeadline == null || x.Job.ApplicationDeadline > now));
             if (!string.IsNullOrWhiteSpace(q)) { var p = Pattern(q); query = query.Where(x => EF.Functions.ILike(x.Job.Title, p, "\\") || EF.Functions.ILike(x.Job.Company, p, "\\")); }
             if (!string.IsNullOrWhiteSpace(city)) { var p = Pattern(city); query = query.Where(x => EF.Functions.ILike(x.Job.Location, p, "\\")); }
             if (!string.IsNullOrWhiteSpace(category)) query = query.Where(x => x.Job.Category == category);
@@ -36,59 +39,64 @@ public static class JobEndpoints
                 x.Job.WorkModel, x.Job.EmploymentType, x.Job.PublishedAt, x.Job.ApplicationDeadline, x.Job.LastVerifiedAt,
                 x.Job.OriginalUrl, x.Source }).ToListAsync(ct);
             return Results.Ok(new { items, total = count, page = page ?? 1, size = size ?? 20 });
-        });
+        }).RequireAuthorization("JobListings");
         api.MapGet("/jobs/{id:guid}", async (Guid id, CareerDbContext db, CancellationToken ct) =>
         {
             var now = DateTime.UtcNow;
             var item = await (from j in db.Jobs.AsNoTracking()
                 join s in db.JobSources.AsNoTracking() on j.SourceId equals s.Id
-                where j.Id == id && j.IsActive && s.IsEnabled && (j.ApplicationDeadline == null || j.ApplicationDeadline > now)
-                select new { job = j, source = s.Name }).SingleOrDefaultAsync(ct);
+                where j.Id == id && s.IsEnabled && !j.IsHidden
+                select new { job = j, source = s.Name, isOpen = j.IsActive && (j.ApplicationDeadline == null || j.ApplicationDeadline > now) }).SingleOrDefaultAsync(ct);
             return item is null ? Results.NotFound() : Results.Ok(item);
-        });
-        api.MapGet("/jobs/categories", async (CareerDbContext db, JobKind? kind, bool? inTurkey, CancellationToken ct) =>
+        }).RequireAuthorization("JobListings");
+        api.MapGet("/jobs/categories", async (CareerDbContext db, JobKind? kind, bool? inTurkey, bool? past, CancellationToken ct) =>
         {
             var now = DateTime.UtcNow;
             var target = kind ?? JobKind.Private;
             var enabled = db.JobSources.Where(s => s.IsEnabled).Select(s => s.Id);
             var codes = target == JobKind.Public
-                ? db.PublicJobs.Where(j => j.IsActive && j.ApplicationDeadline > now && enabled.Contains(j.SourceId)).Select(j => j.Category)
-                : db.Jobs.Where(j => j.IsActive && (j.ApplicationDeadline == null || j.ApplicationDeadline > now)
-                    && enabled.Contains(j.SourceId) && (inTurkey == null || j.InTurkey == inTurkey)).Select(j => j.Category);
+                ? db.PublicJobs.Where(j => !j.IsHidden && enabled.Contains(j.SourceId)
+                    && (past == true ? !j.IsActive || j.ApplicationDeadline <= now : j.IsActive && j.ApplicationDeadline > now)).Select(j => j.Category)
+                : db.Jobs.Where(j => !j.IsHidden && enabled.Contains(j.SourceId)
+                    && (past == true ? !j.IsActive || j.ApplicationDeadline <= now : j.IsActive && (j.ApplicationDeadline == null || j.ApplicationDeadline > now))
+                    && (inTurkey == null || j.InTurkey == inTurkey)).Select(j => j.Category);
             var counts = await codes.Where(c => c != null).GroupBy(c => c!).Select(g => new { g.Key, Count = g.Count() })
                 .ToDictionaryAsync(g => g.Key, g => g.Count, ct);
             return Results.Ok(JobCategories.For(target).Where(c => counts.ContainsKey(c.Code))
                 .Select(c => new { c.Code, c.Name, Count = counts[c.Code] }));
         });
-        api.MapGet("/public-jobs", async (CareerDbContext db, string? q, string? city, string? category, int? page, int? size, CancellationToken ct) =>
+        api.MapGet("/public-jobs", async (CareerDbContext db, string? q, string? city, string? category, bool? past, int? page, int? size, CancellationToken ct) =>
         {
             if (q?.Length > 150 || city?.Length > 100 || page is < 1 or > 100000 || size is < 1 or > 100)
                 return Invalid("Arama ve sayfalama değerlerini kontrol edin.");
             var now = DateTime.UtcNow;
             var query = from j in db.PublicJobs.AsNoTracking()
                         join s in db.JobSources.AsNoTracking() on j.SourceId equals s.Id
-                        where j.IsActive && s.IsEnabled && j.ApplicationDeadline > now
+                        where s.IsEnabled && !j.IsHidden
                         select new { Job = j, Source = s.Name };
+            query = past == true
+                ? query.Where(x => !x.Job.IsActive || x.Job.ApplicationDeadline <= now)
+                : query.Where(x => x.Job.IsActive && x.Job.ApplicationDeadline > now);
             if (!string.IsNullOrWhiteSpace(q)) { var p = Pattern(q); query = query.Where(x => EF.Functions.ILike(x.Job.Title, p, "\\") || EF.Functions.ILike(x.Job.Institution, p, "\\")); }
             if (!string.IsNullOrWhiteSpace(city)) { var p = Pattern(city); query = query.Where(x => EF.Functions.ILike(x.Job.City, p, "\\")); }
             if (!string.IsNullOrWhiteSpace(category)) query = query.Where(x => x.Job.Category == category);
             var count = await query.CountAsync(ct);
-            var items = await query.OrderBy(x => x.Job.ApplicationDeadline).ThenBy(x => x.Job.Id)
+            var items = await (past == true ? query.OrderByDescending(x => x.Job.ApplicationDeadline) : query.OrderBy(x => x.Job.ApplicationDeadline)).ThenBy(x => x.Job.Id)
                 .Skip(((page ?? 1) - 1) * (size ?? 20)).Take(size ?? 20)
                 .Select(x => new { x.Job.Id, x.Job.Title, x.Job.Institution, x.Job.City,
                 x.Job.EducationLevel, x.Job.Quota, x.Job.StartDate, x.Job.ApplicationDeadline, x.Job.LastVerifiedAt, x.Job.OriginalUrl, x.Source }).ToListAsync(ct);
             return Results.Ok(new { items,
                 total = count, page = page ?? 1, size = size ?? 20 });
-        });
+        }).RequireAuthorization("JobListings");
         api.MapGet("/public-jobs/{id:guid}", async (Guid id, CareerDbContext db, CancellationToken ct) =>
         {
             var now = DateTime.UtcNow;
             var item = await (from j in db.PublicJobs.AsNoTracking()
                 join s in db.JobSources.AsNoTracking() on j.SourceId equals s.Id
-                where j.Id == id && j.IsActive && s.IsEnabled && j.ApplicationDeadline > now
-                select new { job = j, source = s.Name }).SingleOrDefaultAsync(ct);
+                where j.Id == id && s.IsEnabled && !j.IsHidden
+                select new { job = j, source = s.Name, isOpen = j.IsActive && j.ApplicationDeadline > now }).SingleOrDefaultAsync(ct);
             return item is null ? Results.NotFound() : Results.Ok(item);
-        });
+        }).RequireAuthorization("JobListings");
         var kpss = api.MapGroup("/me").RequireAuthorization("KpssEligibility");
         kpss.MapGet("/kpss-profile", async (ClaimsPrincipal user, CareerDbContext db, CancellationToken ct) =>
         {

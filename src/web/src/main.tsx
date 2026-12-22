@@ -10,6 +10,7 @@ import { AuthPage, VerifyEmail } from './auth-pages'
 import { Dashboard, MemberLayout, ProfilePage, SubscriptionPage } from './member-pages'
 import { LegalPage } from './legal-pages'
 import { JobDiscover, JobDetailPage } from './job-pages'
+import { SubmitJobPage } from './submit-job-page'
 import { KpssPage } from './kpss-page'
 import { CvPage, MatchesPage, ChatPage } from './intelligence-pages'
 import { WhatsAppPage, NotificationsPage } from './communication-pages'
@@ -53,6 +54,7 @@ function Site() {
       <Route path="/paketler" element={<Pricing />} />
       <Route path="/ilanlar" element={<JobDiscover />} />
       <Route path="/ilanlar/:kind/:id" element={<JobDetailPage />} />
+      <Route path="/ilan-ver" element={<SubmitJobPage />} />
       <Route path="/giris" element={<AuthPage key="login" mode="login" />} />
       <Route path="/kayit" element={<AuthPage key="register" mode="register" />} />
       <Route path="/sifremi-unuttum" element={<AuthPage key="forgot" mode="forgot" />} />

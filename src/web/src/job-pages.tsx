@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Bookmark, BriefcaseBusiness, Building2, CalendarDays, ClipboardList, ExternalLink, Globe2, GraduationCap, MapPin, Search, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bookmark, BriefcaseBusiness, Building2, CalendarDays, ClipboardList, ExternalLink, Globe2, GraduationCap, History, LockKeyhole, MapPin, Search, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { api, ApiError } from './api'
-import { useAuth, useMembership } from './auth'
+import { useAuth, useJobAccess } from './auth'
 import { SlowLoadingNotice } from './components'
-import { DEMO_JOB_DETAILS, DEMO_PRIVATE_JOBS, DEMO_PUBLIC_JOBS } from './demoData'
 
 export const educationNames: Record<string, string> = {
   Secondary: 'Ortaöğretim', Associate: 'Ön lisans', Bachelor: 'Lisans', Graduate: 'Lisansüstü',
@@ -24,7 +23,7 @@ type JobDetail = {
   employmentType?: string; workModel?: string; requiredSkills?: string[]; preferredSkills?: string[]
   educationLevel?: string | null; department?: string | null; scoreType?: string | null; examYear?: number | null
   minimumScore?: number | null; historicalBaseScore?: number | null; qualificationCodes?: string[]
-  specialConditions?: string[]; requirementsVerified?: boolean; quota?: number | null
+  applyContact?: string | null; specialConditions?: string[]; requirementsVerified?: boolean; quota?: number | null
 }
 export function dateText(value?: string | null) {
   if (!value || !Number.isFinite(Date.parse(value))) return 'Belirtilmedi'
@@ -35,9 +34,20 @@ function safeUrl(value: string) {
   try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password ? url.href : undefined }
   catch { return undefined }
 }
+function JobPaywall() {
+  const { state } = useAuth()
+  return <div className="empty-state"><span className="feature-icon blue"><LockKeyhole size={24} /></span>
+    <h2>İlanlar üyelere özel</h2>
+    <p>{state === 'member' ? 'İlanları ve geçmiş kayıtları görmek için bir üyelik paketi seç.' : 'İlanları ve geçmiş kayıtları görmek için hesabını aç ve bir üyelik paketi seç.'}</p>
+    <div className="inline-actions" style={{ justifyContent: 'center' }}>
+      <Link className="button primary" to="/paketler">Paketleri incele <ArrowRight size={16} /></Link>
+      {state !== 'member' && <><Link className="button secondary" to="/kayit">Kayıt ol</Link><Link className="button secondary" to="/giris">Giriş yap</Link></>}
+    </div></div>
+}
 export function JobDiscover() {
   const { state } = useAuth()
-  const { isPaidMember, isCheckingMembership } = useMembership()
+  const { canView, isChecking } = useJobAccess()
+  const [past, setPast] = useState(false)
   const [kind, setKind] = useState<'ozel' | 'kamu'>('ozel')
   const [inTurkey, setInTurkey] = useState(true)
   const [category, setCategory] = useState('')
@@ -47,12 +57,13 @@ export function JobDiscover() {
   const [page, setPage] = useState(1)
   const useAdv = kind === 'ozel' && advanced && (!!filters.workModel || !!filters.employmentType || !!filters.minSalary || !!filters.skill)
   const result = useQuery({
-    queryKey: ['jobs', kind, inTurkey, category, useAdv, filters, page],
+    enabled: canView, queryKey: ['jobs', kind, inTurkey, past, category, useAdv, filters, page],
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), size: '20' })
       if (filters.q) params.set('q', filters.q)
       if (filters.city) params.set('city', filters.city)
       if (category) params.set('category', category)
+      if (past) params.set('past', 'true')
       if (kind === 'ozel') params.set('inTurkey', String(inTurkey))
       if (useAdv) {
         if (filters.workModel) params.set('workModel', filters.workModel)
@@ -65,15 +76,14 @@ export function JobDiscover() {
     },
   })
   const categories = useQuery({
-    queryKey: ['job-categories', kind, inTurkey],
-    queryFn: () => api<Category[]>('/jobs/categories?' + (kind === 'kamu' ? 'kind=Public' : 'kind=Private&inTurkey=' + inTurkey)),
+    queryKey: ['job-categories', kind, inTurkey, past],
+    queryFn: () => api<Category[]>('/jobs/categories?' + (kind === 'kamu' ? 'kind=Public' : 'kind=Private&inTurkey=' + inTurkey) + (past ? '&past=true' : '')),
   })
   const hasSearch = !!(filters.q || filters.city || category || useAdv)
-  const canFallbackDemo = !isPaidMember && !isCheckingMembership && !hasSearch
-    && (result.isError || (result.isSuccess && !result.data?.items.length))
-  const demoItems = kind === 'kamu' ? DEMO_PUBLIC_JOBS : DEMO_PRIVATE_JOBS
-  const items: JobSummary[] = result.data?.items.length ? result.data.items : (canFallbackDemo ? demoItems : [])
-  const total = result.data?.items.length ? result.data.total : (canFallbackDemo ? demoItems.length : 0)
+  const denied = result.error instanceof ApiError && [401, 403].includes(result.error.status)
+  const locked = !isChecking && (!canView || (denied && !useAdv))
+  const items = result.data?.items ?? []
+  const total = result.data?.total ?? 0
   const pageSize = result.data?.size || 20
   return <main className="container page-wrap jobs-page">
     <div className="page-heading"><div className="kicker">İLAN KEŞFİ</div><h1>Kariyer fırsatlarını keşfet</h1>
@@ -83,9 +93,10 @@ export function JobDiscover() {
         <button role="tab" aria-selected={kind === id} className={kind === id ? 'selected' : ''} key={id}
           onClick={() => { setKind(id); setCategory(''); setPage(1) }}><Icon size={18} /> {label}</button>)}
       {kind === 'ozel' && <button type="button" aria-pressed={!inTurkey} className={inTurkey ? '' : 'selected'} onClick={() => { setInTurkey(v => !v); setCategory(''); setPage(1) }}><Globe2 size={17} /> Yurt dışı ve uzaktan</button>}
-      {kind === 'ozel' && state === 'member' && <button type="button" className={advanced ? 'selected' : ''} onClick={() => setAdvanced(a => !a)}><SlidersHorizontal size={17} /> Gelişmiş filtreler</button>}
+      <button type="button" aria-pressed={past} className={past ? 'selected' : ''} onClick={() => { setPast(v => !v); setCategory(''); setPage(1) }}><History size={17} /> Geçmiş ilanlar</button>
+      {kind === 'ozel' && canView && state === 'member' && <button type="button" className={advanced ? 'selected' : ''} onClick={() => setAdvanced(a => !a)}><SlidersHorizontal size={17} /> Gelişmiş filtreler</button>}
     </div>
-    <form className="job-search" onSubmit={e => {
+    {canView && !locked && <form className="job-search" onSubmit={e => {
       e.preventDefault()
       setFilters({ q: draft.q.trim(), city: draft.city.trim(), workModel: draft.workModel.trim(), employmentType: draft.employmentType.trim(), minSalary: draft.minSalary.trim(), skill: draft.skill.trim() })
       setPage(1)
@@ -102,45 +113,44 @@ export function JobDiscover() {
         const empty = { q: '', city: '', workModel: '', employmentType: '', minSalary: '', skill: '' }
         setDraft(empty); setFilters(empty); setPage(1)
       }}>Temizle</button>}
-    </form>
+    </form>}
     {!!categories.data?.length && <div className="job-categories" role="group" aria-label="Meslek grubu">
       {[{ code: '', name: 'Tüm meslekler', count: 0 }, ...categories.data].map(c =>
-        <button type="button" key={c.code} aria-pressed={category === c.code} className={category === c.code ? 'selected' : ''}
+        locked ? c.code && <span key={c.code}>{c.name}<small> {c.count}</small></span> : <button type="button" key={c.code} aria-pressed={category === c.code} className={category === c.code ? 'selected' : ''}
           onClick={() => { setCategory(c.code); setPage(1) }}>{c.name}{c.count > 0 && <small> {c.count}</small>}</button>)}
     </div>}
-    <SlowLoadingNotice active={result.isPending} />
-    {result.isPending ? <div className="job-list">{[1, 2, 3].map(n => <div className="skeleton" key={n} />)}</div> :
-      result.isError && !canFallbackDemo ? (result.error instanceof ApiError && result.error.status === 403
+    <SlowLoadingNotice active={!locked && result.isPending} />
+    {locked ? <JobPaywall /> : result.isPending ? <div className="job-list">{[1, 2, 3].map(n => <div className="skeleton" key={n} />)}</div> :
+      result.isError ? (denied
         ? <div className="notice"><p>Gelişmiş ilan filtreleme için Premium üyelik paketi gerekiyor.</p><Link className="button secondary" to="/paketler">Paketleri incele</Link></div>
         : <div className="notice"><p>İlanlar şu anda alınamıyor. Sunucu bağlantısını kontrol edip tekrar deneyebilirsin.</p><button className="button secondary" onClick={() => result.refetch()}>Tekrar dene</button></div>) :
       !items.length ? <div className="empty-state"><span className="feature-icon blue"><Search size={24} /></span>
-        <h2>İlan bulunamadı</h2><p>{hasSearch ? 'Arama ölçütlerini değiştirerek tekrar deneyebilirsin.' : 'Bu kategoride henüz doğrulanmış aktif ilan bulunmuyor.'}</p></div> :
-      <><p className="result-count">{total} ilan bulundu</p><div className="job-list">{items.map(job =>
+        <h2>İlan bulunamadı</h2><p>{hasSearch ? 'Arama ölçütlerini değiştirerek tekrar deneyebilirsin.' : past ? 'Bu kategoride henüz kapanmış ilan kaydı yok.' : 'Bu kategoride henüz doğrulanmış aktif ilan bulunmuyor.'}</p>
+        {!past && <button type="button" className="button secondary" onClick={() => { setPast(true); setPage(1) }}><History size={16} /> Geçmiş ilanlarda ara</button>}</div> :
+      <><p className="result-count">{total} {past ? 'geçmiş ilan' : 'ilan'} bulundu</p><div className="job-list">{items.map(job =>
         <article className="job-card" key={job.id}><div className="job-card-icon"><Building2 size={23} /></div>
-          <div className="job-card-content"><div className="job-source">{job.source}</div><h2>{job.title}</h2>
+          <div className="job-card-content"><div className="job-source">{job.source}{past && ' · Kapandı'}</div><h2>{job.title}</h2>
             <p>{job.company || job.institution}</p><div className="job-meta"><span><MapPin size={15} />{job.location || job.city}</span>
               {job.workModel && <span><BriefcaseBusiness size={15} />{job.workModel}</span>}
               {job.educationLevel && <span><GraduationCap size={16} />{educationNames[job.educationLevel] || job.educationLevel}</span>}
               {job.startDate && Date.parse(job.startDate) > Date.now() && <span><CalendarDays size={15} />Başvuru {dateText(job.startDate)} tarihinde açılıyor</span>}
               {job.applicationDeadline && <span><CalendarDays size={15} />Son gün {dateText(job.applicationDeadline)}</span>}</div>
-            <small className="muted">Son kontrol {dateText(job.lastVerifiedAt)}{stale(job.lastVerifiedAt) ? ' · Yeniden doğrulanmalı' : ''}</small>
+            <small className="muted">Son kontrol {dateText(job.lastVerifiedAt)}{!past && stale(job.lastVerifiedAt) ? ' · Yeniden doğrulanmalı' : ''}</small>
           </div><Link className="button secondary" to={'/ilanlar/' + kind + '/' + job.id}>Detay <ArrowRight size={16} /></Link>
         </article>)}</div>
-        {!canFallbackDemo && <div className="pagination"><button className="button secondary" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Önceki</button>
+        <div className="pagination"><button className="button secondary" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Önceki</button>
           <span>{page} / {Math.max(1, Math.ceil(total / pageSize))}</span>
-          <button className="button secondary" disabled={page * pageSize >= total} onClick={() => setPage(p => p + 1)}>Sonraki</button></div>}</>}
+          <button className="button secondary" disabled={page * pageSize >= total} onClick={() => setPage(p => p + 1)}>Sonraki</button></div></>}
   </main>
 }
 export function JobDetailPage() {
   const { kind, id } = useParams()
   const { state } = useAuth()
-  const { isPaidMember, isCheckingMembership } = useMembership()
-  const demoCandidate = id ? DEMO_JOB_DETAILS[id] : undefined
-  const isDemoView = !isPaidMember && !isCheckingMembership && !!demoCandidate && demoCandidate.kind === kind
+  const { canView, isChecking } = useJobAccess()
   const valid = (kind === 'kamu' || kind === 'ozel') && !!id
   const jobKind = kind === 'kamu' ? 'Public' : 'Private'
-  const result = useQuery({ queryKey: ['job', kind, id], enabled: valid && !isDemoView, retry: false,
-    queryFn: () => api<{ job: JobDetail; source: string }>((kind === 'kamu' ? '/public-jobs/' : '/jobs/') + id) })
+  const result = useQuery({ queryKey: ['job', kind, id], enabled: valid && canView, retry: false,
+    queryFn: () => api<{ job: JobDetail; source: string; isOpen: boolean }>((kind === 'kamu' ? '/public-jobs/' : '/jobs/') + id) })
   const eligibility = useQuery({ queryKey: ['eligibility', id], enabled: false, retry: false,
     queryFn: () => api<{ status: string; checks: { requirement: string; status: string; explanation: string }[] }>('/me/kpss-eligibility/' + id) })
   const saveJob = useMutation({
@@ -149,19 +159,22 @@ export function JobDetailPage() {
   const trackApp = useMutation({
     mutationFn: () => api('/me/applications', { method: 'POST', body: JSON.stringify({ kind: jobKind, jobId: id, status: 'Draft', notes: null }) }),
   })
-  const job: JobDetail | undefined = isDemoView ? { ...demoCandidate, originalUrl: '' } : result.data?.job
-  const sourceName = isDemoView ? demoCandidate.source : result.data?.source
+  const job = result.data?.job
+  const isOpen = result.data?.isOpen ?? false
+  const denied = result.error instanceof ApiError && [401, 403].includes(result.error.status)
   return <main className="container page-wrap detail-page"><Link className="text-link" to="/ilanlar"><ArrowLeft size={17} /> İlanlara dön</Link>
-    {!valid ? <div className="notice">İlan bağlantısı geçersiz.</div> : !isDemoView && result.isPending ? <div className="skeleton" /> :
-      (!isDemoView && result.isError) || !job ? <div className="notice">İlan bulunamadı veya artık yayında değil.</div> :
-      <article className="detail-card"><div className="job-source">{sourceName}</div><h1>{job.title}</h1>
+    {!valid ? <div className="notice">İlan bağlantısı geçersiz.</div> : !isChecking && (!canView || denied) ? <JobPaywall /> : result.isPending ? <div className="skeleton" /> :
+      result.isError || !job ? <div className="notice">İlan bulunamadı veya artık yayında değil.</div> :
+      <article className="detail-card"><div className="job-source">{result.data?.source}</div><h1>{job.title}</h1>
         <p className="detail-company">{job.company || job.institution}</p>
         <div className="job-meta"><span><MapPin size={16} />{job.location || job.city}</span>
           {job.applicationDeadline && <span><CalendarDays size={16} />Son gün {dateText(job.applicationDeadline)}</span>}
           <span><ShieldCheck size={16} />Son kontrol {dateText(job.lastVerifiedAt)}</span></div>
-        {stale(job.lastVerifiedAt) && <div className="notice subdued">Kaynağın yeniden doğrulanması gerekiyor. Başvuru koşullarını resmi bağlantıdan kontrol et.</div>}
+        {!isOpen && <div className="notice subdued">Bu ilan kapandı. Bilgiler geçmiş kayıt olarak gösteriliyor, başvuru alınmıyor olabilir.</div>}
+        {isOpen && !!job.originalUrl && stale(job.lastVerifiedAt) && <div className="notice subdued">Kaynağın yeniden doğrulanması gerekiyor. Başvuru koşullarını resmi bağlantıdan kontrol et.</div>}
         {job.description && <section><h2>İş tanımı</h2><p className="prewrap">{job.description}</p></section>}
-        {kind === 'ozel' && <section><h2>Beceriler</h2><p>Gerekli {job.requiredSkills?.join(', ') || 'Belirtilmedi'}</p>
+        {job.applyContact && isOpen && <section><h2>Başvuru</h2><p>{job.applyContact}</p><p className="muted">Bu ilanı işveren doğrudan verdi. İş başvurusu için senden para veya kart bilgisi isteyen olursa paylaşma.</p></section>}
+        {kind === 'ozel' && !!(job.requiredSkills?.length || job.preferredSkills?.length) && <section><h2>Beceriler</h2><p>Gerekli {job.requiredSkills?.join(', ') || 'Belirtilmedi'}</p>
           <p>Tercih edilen {job.preferredSkills?.join(', ') || 'Belirtilmedi'}</p></section>}
         {kind === 'kamu' && <><section><h2>Kadro koşulları</h2><dl className="detail-facts">
           <div><dt>Öğrenim</dt><dd>{job.educationLevel ? educationNames[job.educationLevel] : 'Belirtilmedi'}</dd></div>
@@ -173,17 +186,17 @@ export function JobDetailPage() {
           <div><dt>Nitelik kodları</dt><dd>{job.qualificationCodes?.join(', ') || 'Belirtilmedi'}</dd></div>
         </dl>{job.specialConditions?.map((c, i) => <p key={i}>Özel şart {i + 1} · {c}</p>)}
           <p className="muted">Geçmiş taban puan atama garantisi sağlamaz.</p></section>
-          <section><h2>KPSS uygunluğu</h2>{isDemoView ? <p><Link className="text-link" to="/kayit">Kayıt olarak tüm kamu kadroları için uygunluğunu kontrol et <ArrowRight size={16} /></Link></p> : state === 'member' ? <div className="form-stack">
+          {isOpen && <section><h2>KPSS uygunluğu</h2>{state === 'member' ? <div className="form-stack">
             <div className="inline-actions"><button className="button secondary" onClick={() => eligibility.refetch()}>Uygunluğumu değerlendir</button>
               <Link className="text-link" to="/panel/kpss">KPSS profilim <ArrowRight size={16} /></Link></div>
             {eligibility.isFetching && <div className="skeleton small" />}
             {eligibility.isError && <div className="error-box">Değerlendirme yapılamadı. Aktif Profesyonel veya Premium üyeliğini ve KPSS profilini kontrol et.</div>}
             {eligibility.data && <div className="notice"><strong>{{ Eligible: 'Koşullarla uyumlu', Ineligible: 'Koşullarla uyumsuz', Uncertain: 'Doğrulama gerekli' }[eligibility.data.status] || 'Belirsiz'}</strong>
               <ul className="check-list">{eligibility.data.checks.map((c, i) => <li key={i}><b>{c.requirement}</b> · {c.explanation}</li>)}</ul></div>}
-          </div> : <p><Link className="text-link" to="/giris">Giriş yaparak uygunluğunu değerlendir <ArrowRight size={16} /></Link></p>}</section></>}
+          </div> : <p><Link className="text-link" to="/giris">Giriş yaparak uygunluğunu değerlendir <ArrowRight size={16} /></Link></p>}</section>}</>}
         <div className="inline-actions">
           {safeUrl(job.originalUrl) && <a className="button primary" href={safeUrl(job.originalUrl)} target="_blank" rel="noreferrer">Orijinal ilanı aç <ExternalLink size={16} /></a>}
-          {state === 'member' && !isDemoView && <>
+          {state === 'member' && isOpen && <>
             <button type="button" className="button secondary" disabled={saveJob.isPending} onClick={() => saveJob.mutate()}><Bookmark size={16} /> {saveJob.isSuccess ? 'Kaydedildi' : 'İlanı kaydet'}</button>
             <button type="button" className="button secondary" disabled={trackApp.isPending} onClick={() => trackApp.mutate()}><ClipboardList size={16} /> {trackApp.isSuccess ? 'Takibe eklendi' : 'Başvuru takibine ekle'}</button>
           </>}

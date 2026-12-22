@@ -19,6 +19,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
     public DbSet<JobSource> JobSources => Set<JobSource>();
+    public DbSet<JobSubmission> JobSubmissions => Set<JobSubmission>();
     public DbSet<JobListing> Jobs => Set<JobListing>();
     public DbSet<PublicJobAnnouncement> PublicJobs => Set<PublicJobAnnouncement>();
     public DbSet<KpssProfile> KpssProfiles => Set<KpssProfile>();
@@ -82,6 +83,20 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
         model.Entity<JobListing>().HasIndex(x => new { x.SourceId, x.ExternalId }).IsUnique();
         model.Entity<JobListing>().HasIndex(x => new { x.IsActive, x.ApplicationDeadline });
         model.Entity<JobListing>().Property(x => x.Category).HasMaxLength(40);
+        model.Entity<JobListing>().Property(x => x.ApplyContact).HasMaxLength(200);
+        model.Entity<JobSubmission>().Property(x => x.Company).HasMaxLength(250);
+        model.Entity<JobSubmission>().Property(x => x.Title).HasMaxLength(250);
+        model.Entity<JobSubmission>().Property(x => x.Category).HasMaxLength(40);
+        model.Entity<JobSubmission>().Property(x => x.City).HasMaxLength(100);
+        model.Entity<JobSubmission>().Property(x => x.Description).HasMaxLength(5000);
+        model.Entity<JobSubmission>().Property(x => x.EmploymentType).HasMaxLength(80);
+        model.Entity<JobSubmission>().Property(x => x.WorkModel).HasMaxLength(80);
+        model.Entity<JobSubmission>().Property(x => x.SalaryRange).HasMaxLength(100);
+        model.Entity<JobSubmission>().Property(x => x.ApplyContact).HasMaxLength(200);
+        model.Entity<JobSubmission>().Property(x => x.SubmitterName).HasMaxLength(150);
+        model.Entity<JobSubmission>().Property(x => x.SubmitterEmail).HasMaxLength(254);
+        model.Entity<JobSubmission>().Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        model.Entity<JobSubmission>().HasIndex(x => new { x.Status, x.CreatedAt });
         model.Entity<JobListing>().HasIndex(x => new { x.IsActive, x.InTurkey, x.Category });
         model.Entity<PublicJobAnnouncement>().Property(x => x.Category).HasMaxLength(40);
         model.Entity<PublicJobAnnouncement>().HasOne<JobSource>().WithMany().HasForeignKey(x => x.SourceId);
@@ -390,6 +405,39 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)null,
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = true
+            },
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000013"),
+                Code = "greenhouse-tr",
+                Name = "Şirket kariyer sayfaları (Greenhouse)",
+                AllowedHost = "job-boards.greenhouse.io",
+                FeedUrl = (string?)null,
+                TargetKind = JobKind.Private,
+                Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = true
+            },
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000014"),
+                Code = "ashby-tr",
+                Name = "Şirket kariyer sayfaları (Ashby)",
+                AllowedHost = "jobs.ashbyhq.com",
+                FeedUrl = (string?)null,
+                TargetKind = JobKind.Private,
+                Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = true
+            },
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000015"),
+                Code = "isveren",
+                Name = "İşverenden doğrudan",
+                AllowedHost = "rotam-web.onrender.com",
+                FeedUrl = (string?)null,
+                TargetKind = JobKind.Private,
+                Mode = JobSourceMode.Manual,
                 IsEnabled = true
             });
     }

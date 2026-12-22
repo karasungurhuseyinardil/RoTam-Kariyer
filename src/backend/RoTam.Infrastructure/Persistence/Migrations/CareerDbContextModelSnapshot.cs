@@ -489,6 +489,10 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("ApplicationDeadline")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("ApplyContact")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("Category")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
@@ -517,6 +521,9 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsHidden")
                         .HasColumnType("boolean");
 
                     b.Property<DateTime>("LastVerifiedAt")
@@ -815,7 +822,115 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             Mode = "AuthorizedApi",
                             Name = "Jooble Türkiye",
                             TargetKind = "Private"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000013"),
+                            AllowedHost = "job-boards.greenhouse.io",
+                            Code = "greenhouse-tr",
+                            IsEnabled = true,
+                            Mode = "AuthorizedApi",
+                            Name = "Şirket kariyer sayfaları (Greenhouse)",
+                            TargetKind = "Private"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000014"),
+                            AllowedHost = "jobs.ashbyhq.com",
+                            Code = "ashby-tr",
+                            IsEnabled = true,
+                            Mode = "AuthorizedApi",
+                            Name = "Şirket kariyer sayfaları (Ashby)",
+                            TargetKind = "Private"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000015"),
+                            AllowedHost = "rotam-web.onrender.com",
+                            Code = "isveren",
+                            IsEnabled = true,
+                            Mode = "Manual",
+                            Name = "İşverenden doğrudan",
+                            TargetKind = "Private"
                         });
+                });
+
+            modelBuilder.Entity("RoTam.Domain.JobSubmission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ApplyContact")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Company")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)");
+
+                    b.Property<string>("EmploymentType")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SalaryRange")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("SubmitterEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("SubmitterName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<string>("WorkModel")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.ToTable("JobSubmissions");
                 });
 
             modelBuilder.Entity("RoTam.Domain.KpssExamScore", b =>
@@ -1375,6 +1490,9 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsHidden")
                         .HasColumnType("boolean");
 
                     b.Property<DateTime>("LastVerifiedAt")

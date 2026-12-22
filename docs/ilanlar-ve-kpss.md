@@ -34,9 +34,18 @@ IJobSourceProvider sözleşmesine uyan, kullanım izni doğrulanmış adaptörle
 | kamu-ilan | Kamu İlan Portalı (kamuilan.sbb.gov.tr) | Tek istekle bütün açık kamu ilanları okunur. İptal ve düzeltme ilanları atlanır. Portalın detay bağlantıları oturuma özel olduğu için portal ana sayfasına yönlendirilir. Portal Render sunucusuna 403 döndürdüğü için sayfayı Windows'taki zamanlanmış görev indirir (tools/kamu-ilan/install.ps1) ve POST /api/v1/ingest/kamu-ilan ucuna Ingest__Key ile gönderir. |
 | smartrecruiters-tr | SmartRecruiters Posting API | Şirket listesi Providers__SmartRecruiters__Companies ile değişir (kimlik=Ad;kimlik=Ad). |
 | lever-tr | Lever Postings API | Şirket listesi Providers__Lever__Companies ile değişir. |
+| greenhouse-tr | Greenhouse Job Board API | Şirket listesi Providers__Greenhouse__Companies ile değişir. |
+| ashby-tr | Ashby Job Postings API | Şirket listesi Providers__Ashby__Companies ile değişir. |
+| isveren | İşverenden doğrudan | /ilan-ver sayfasından gelir, yönetici onayıyla 30 gün yayınlanır. |
 | jooble-tr | Jooble REST API | Providers__Jooble__ApiKey gerekir. Ücretsiz anahtar günde 100 istek verir, her eşitleme 25 istek kullanır. |
 
-İlk üç kaynak bütün açık ilanlarını döndürür. Listeden kalkan ilan sonraki eşitlemede yayından kalkar. Meslek grubu, ilan başlığından JobCategories sınıfındaki anahtar kelimelerle belirlenir. GET /api/v1/jobs/categories açık ilanı olan grupları sayılarıyla döndürür. /jobs ve /public-jobs uçları category, /jobs ucu ayrıca inTurkey parametresini kabul eder.
+Jooble ve isveren dışındaki kaynaklar bütün açık ilanlarını döndürür. Listeden kalkan ilan sonraki eşitlemede yayından kalkar. Meslek grubu, ilan başlığından JobCategories sınıfındaki anahtar kelimelerle belirlenir. GET /api/v1/jobs/categories açık ilanı olan grupları sayılarıyla döndürür. /jobs ve /public-jobs uçları category, /jobs ucu ayrıca inTurkey parametresini kabul eder.
+
+## Erişim, geçmiş ve işveren ilanları
+
+İlan listesi ve detay uçları etkin üyelik veya Admin rolü ister (JobListings politikası). Yalnızca meslek grubu sayıları herkese açıktır. past=true parametresi kapanmış ilanları döndürür. Geçmiş, sistemin kendi topladığı kayıtlardan oluşur; kayıtlar silinmez. Yöneticinin kapattığı ilan IsHidden olarak işaretlenir, geçmişte görünmez ve eşitlemeyle yeniden açılmaz.
+
+POST /api/v1/job-submissions herkese açıktır ve ilanı onay kuyruğuna ekler. Yönetici /admin/ilanlar ekranında onaylar veya reddeder. Sonuçlanan başvuru kaydı 30 gün sonra silinir.
 
 ## Arama ve uygunluk
 

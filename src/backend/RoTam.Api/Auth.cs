@@ -34,6 +34,22 @@ public sealed class FeatureHandler(CareerDbContext db)
     }
 }
 
+/// <summary>İlanları yalnızca geçerli ücretli üyeliği olanlar ve yöneticiler görebilir.</summary>
+public sealed record MembershipRequirement : IAuthorizationRequirement;
+
+public sealed class MembershipHandler(CareerDbContext db) : AuthorizationHandler<MembershipRequirement>
+{
+    protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, MembershipRequirement requirement)
+    {
+        if (!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)) return;
+        var now = DateTime.UtcNow;
+        if (context.User.IsInRole("Admin") || await db.Subscriptions.AnyAsync(s => s.UserId == id
+            && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled)
+            && s.StartDate <= now && now < s.EndDate))
+            context.Succeed(requirement);
+    }
+}
+
 public sealed class TokenIssuer(SecurityKey key, string issuer, string audience)
 {
     public string Issue(Guid userId, IEnumerable<string> roles)

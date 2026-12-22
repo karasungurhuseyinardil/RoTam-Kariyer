@@ -86,6 +86,8 @@ builder.Services.AddHttpClient<HimalayasJobProvider>(c =>
 builder.Services.AddScoped<IJobSourceProvider>(sp => sp.GetRequiredService<HimalayasJobProvider>());
 AddJobProvider<SmartRecruitersJobProvider>();
 AddJobProvider<LeverJobProvider>();
+AddJobProvider<GreenhouseJobProvider>();
+AddJobProvider<AshbyJobProvider>();
 AddJobProvider<JoobleJobProvider>();
 builder.Services.AddHttpClient("keep-alive", c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddHostedService<KeepAliveService>();
@@ -150,6 +152,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy("JobListings", policy => policy.RequireAuthenticatedUser().AddRequirements(new MembershipRequirement()));
     options.AddPolicy("ProfileAccess", policy => policy.RequireAuthenticatedUser().AddRequirements(new FeatureRequirement("profile")));
     options.AddPolicy("CareerMatching", policy => policy.RequireAuthenticatedUser().AddRequirements(new FeatureRequirement("career_matching")));
     options.AddPolicy("KpssEligibility", policy => policy.RequireAuthenticatedUser().AddRequirements(new FeatureRequirement("kpss_eligibility")));
@@ -163,6 +166,7 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("CareerReport", policy => policy.RequireAuthenticatedUser().AddRequirements(new FeatureRequirement("career_report")));
 });
 builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, FeatureHandler>();
+builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, MembershipHandler>();
 builder.Services.AddSingleton(new TokenIssuer(signingKey, issuer, audience));
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<VerificationMailer>();
@@ -196,6 +200,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("whatsapp-hook", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("job-submit", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromHours(1), QueueLimit = 0 }));
     options.AddPolicy("ingest", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -274,6 +281,7 @@ app.MapGet("/health/ready", async (CareerDbContext db, CancellationToken ct) =>
 app.MapAuthEndpoints();
 app.MapJobEndpoints();
 app.MapJobIngest();
+app.MapJobSubmissions();
 app.MapIntelligence();
 app.MapCommunications();
 app.MapBillingAndTracking();

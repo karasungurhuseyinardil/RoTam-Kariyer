@@ -30,6 +30,10 @@ internal static class ProviderText
             .Where(parts => Regex.IsMatch(parts[0], "^[A-Za-z0-9_-]{1,80}$"))
             .Select(parts => (parts[0], parts.Length == 2 && parts[1].Length > 0 ? parts[1] : parts[0])).ToArray();
 
+    public static DateTimeOffset PastDate(string? value, DateTimeOffset now) =>
+        DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date) && date < now
+            ? date.ToUniversalTime() : now;
+
     public static async Task<JsonDocument> ReadJson(HttpResponseMessage response, CancellationToken ct) =>
         await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
 }
@@ -117,7 +121,7 @@ public static partial class KamuIlanParser
 public sealed class SmartRecruitersJobProvider(HttpClient client, IConfiguration config) : IJobSourceProvider
 {
     private const string DefaultCompanies = "AccorHotel=Accor Otelleri;BoschGroup=Bosch;DeliveryHero=Delivery Hero;Securitas=Securitas;"
-        + "AveryDennison=Avery Dennison;NielsenIQ=NielsenIQ;Eurofins=Eurofins;SGS=SGS";
+        + "AveryDennison=Avery Dennison;HMGroup=H&M;Kronospan=Kronospan;AbbVie=AbbVie;NielsenIQ=NielsenIQ;Eurofins=Eurofins;SGS=SGS";
     private const string Api = "https://api.smartrecruiters.com/v1/companies/";
 
     public string Code => "smartrecruiters-tr";
@@ -181,7 +185,7 @@ public sealed class SmartRecruitersJobProvider(HttpClient client, IConfiguration
 public sealed class LeverJobProvider(HttpClient client, IConfiguration config) : IJobSourceProvider
 {
     private const string DefaultCompanies = "trendyol=Trendyol;insiderone=Insider One;getmidas=Midas;dreamgames=Dream Games;commencis=Commencis;"
-        + "loopgames=Loop Games;picus=Picus Security;iyzico=iyzico;appsamurai=AppSamurai";
+        + "loopgames=Loop Games;picus=Picus Security;iyzico=iyzico;appsamurai=AppSamurai;cypher-games=Cypher Games;spyke-games=Spyke Games";
 
     public string Code => "lever-tr";
 
@@ -223,6 +227,110 @@ public sealed class LeverJobProvider(HttpClient client, IConfiguration config) :
                 ProviderText.Cut(location, 250), null, ProviderText.Cut(ProviderText.Get(categories, "commitment") ?? "Tam zamanlı", 80),
                 ProviderText.Get(item, "workplaceType") switch { "remote" => "Uzaktan", "hybrid" => "Hibrit", _ => "Yerinde" }, null,
                 [], [], url!, published > now ? now : published, null, now, true, InTurkey: true));
+        }
+        return jobs;
+    }
+}
+
+/// <summary>
+/// Greenhouse herkese açık Job Board API'si. Şirket listesi Providers:Greenhouse:Companies ile değiştirilebilir.
+/// </summary>
+public sealed class GreenhouseJobProvider(HttpClient client, IConfiguration config) : IJobSourceProvider
+{
+    private const string DefaultCompanies = "rollic=Rollic;bybit=Bybit;binance=Binance;okx=OKX;tripledotstudios=Tripledot Studios";
+
+    public string Code => "greenhouse-tr";
+
+    public async Task<SourceBatch> FetchAsync(JobSource source, CancellationToken ct)
+    {
+        var jobs = new List<JobInput>();
+        foreach (var (company, name) in ProviderText.Companies(config["Providers:Greenhouse:Companies"], DefaultCompanies))
+        {
+            // Açıklamalı tam liste büyük şirketlerde 8 MB'ı aşıyor; önce kısa liste, sonra yalnızca Türkiye ilanları okunur.
+            var board = $"https://boards-api.greenhouse.io/v1/boards/{company}/jobs";
+            using var response = await client.GetAsync(board, ct);
+            response.EnsureSuccessStatusCode();
+            using var doc = await ProviderText.ReadJson(response, ct);
+            foreach (var chunk in TurkeyIds(doc.RootElement).Chunk(4))
+                jobs.AddRange((await Task.WhenAll(chunk.Select(id => Detail(source, company, name, $"{board}/{id}", ct)))).OfType<JobInput>());
+        }
+        return new SourceBatch(jobs, [], true);
+    }
+
+    private async Task<JobInput?> Detail(JobSource source, string company, string name, string url, CancellationToken ct)
+    {
+        using var response = await client.GetAsync(url, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        using var doc = await ProviderText.ReadJson(response, ct);
+        return ParseDetail(source, company, name, doc.RootElement, DateTimeOffset.UtcNow);
+    }
+
+    public static List<long> TurkeyIds(JsonElement root) =>
+        ProviderText.Child(root, "jobs") is not { ValueKind: JsonValueKind.Array } items ? [] :
+            items.EnumerateArray()
+                .Where(x => ProviderText.Get(ProviderText.Child(x, "location"), "name") is { } place && TurkishPlaces.IsInTurkey(place))
+                .Select(x => ProviderText.Child(x, "id")).Where(id => id.ValueKind == JsonValueKind.Number)
+                .Select(id => id.GetInt64()).Distinct().ToList();
+
+    public static JobInput? ParseDetail(JobSource source, string company, string companyName, JsonElement item, DateTimeOffset now)
+    {
+        var location = ProviderText.Get(ProviderText.Child(item, "location"), "name");
+        var title = ProviderText.Get(item, "title");
+        if (title is null || location is null || ProviderText.Child(item, "id") is not { ValueKind: JsonValueKind.Number } id) return null;
+        // İçerik HTML olarak kodlanmış gelir; önce çözülür, sonra etiketler ayıklanır.
+        var description = FeedSanitizer.PlainText(WebUtility.HtmlDecode(ProviderText.Get(item, "content") ?? ""));
+        return new JobInput(source.Id, $"{company}-{id}", ProviderText.Cut(title, 250), companyName, description.Length > 0 ? description : title,
+            ProviderText.Cut(location, 250), null, "Tam zamanlı", location.Contains("remote", StringComparison.OrdinalIgnoreCase) ? "Uzaktan" : "Belirtilmedi",
+            null, [], [], $"https://{source.AllowedHost}/{company}/jobs/{id}",
+            ProviderText.PastDate(ProviderText.Get(item, "first_published") ?? ProviderText.Get(item, "updated_at"), now),
+            null, now, true, InTurkey: true);
+    }
+}
+
+/// <summary>
+/// Ashby herkese açık Job Postings API'si. Şirket listesi Providers:Ashby:Companies ile değiştirilebilir.
+/// </summary>
+public sealed class AshbyJobProvider(HttpClient client, IConfiguration config) : IJobSourceProvider
+{
+    private const string DefaultCompanies = "voodoo=Voodoo;circlegames=Circle Games;agavegames=Agave Games;fal-ai=fal";
+
+    public string Code => "ashby-tr";
+
+    public async Task<SourceBatch> FetchAsync(JobSource source, CancellationToken ct)
+    {
+        var jobs = new List<JobInput>();
+        foreach (var (company, name) in ProviderText.Companies(config["Providers:Ashby:Companies"], DefaultCompanies))
+        {
+            using var response = await client.GetAsync($"https://api.ashbyhq.com/posting-api/job-board/{company}", ct);
+            response.EnsureSuccessStatusCode();
+            using var doc = await ProviderText.ReadJson(response, ct);
+            jobs.AddRange(Parse(source, name, doc.RootElement, DateTimeOffset.UtcNow));
+        }
+        return new SourceBatch(jobs, [], true);
+    }
+
+    public static IEnumerable<JobInput> Parse(JobSource source, string companyName, JsonElement root, DateTimeOffset now)
+    {
+        var jobs = new List<JobInput>();
+        if (ProviderText.Child(root, "jobs") is not { ValueKind: JsonValueKind.Array } items) return jobs;
+        foreach (var item in items.EnumerateArray())
+        {
+            var locations = new List<string?> { ProviderText.Get(item, "location") };
+            if (ProviderText.Child(item, "secondaryLocations") is { ValueKind: JsonValueKind.Array } more)
+                locations.AddRange(more.EnumerateArray().Select(l => ProviderText.Get(l, "location")));
+            var location = locations.FirstOrDefault(l => l is not null && TurkishPlaces.IsInTurkey(l));
+            var id = ProviderText.Get(item, "id");
+            var title = ProviderText.Get(item, "title");
+            var url = ProviderText.Get(item, "jobUrl");
+            if (location is null || id is null || title is null || ProviderText.Child(item, "isListed").ValueKind == JsonValueKind.False
+                || !JobRules.IsAllowedUrl(url, source.AllowedHost)) continue;
+            var description = FeedSanitizer.PlainText(ProviderText.Get(item, "descriptionPlain"));
+            jobs.Add(new JobInput(source.Id, id, ProviderText.Cut(title, 250), companyName, description.Length > 0 ? description : title,
+                ProviderText.Cut(location, 250), null,
+                ProviderText.Get(item, "employmentType") switch { "PartTime" => "Yarı zamanlı", "Intern" => "Staj", "Contract" or "Temporary" => "Sözleşmeli", _ => "Tam zamanlı" },
+                ProviderText.Get(item, "workplaceType") switch { "Remote" => "Uzaktan", "Hybrid" => "Hibrit", "OnSite" => "Yerinde", _ => "Belirtilmedi" },
+                null, [], [], url!, ProviderText.PastDate(ProviderText.Get(item, "publishedAt"), now), null, now, true, InTurkey: true));
         }
         return jobs;
     }

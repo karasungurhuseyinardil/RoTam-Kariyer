@@ -39,10 +39,14 @@ public sealed class JobListing
     public string[] RequiredSkills { get; set; } = [];
     public string[] PreferredSkills { get; set; } = [];
     public string OriginalUrl { get; set; } = "";
+    /// <summary>İşverenin doğrudan verdiği ilanda adayın başvuracağı telefon veya e-posta.</summary>
+    public string? ApplyContact { get; set; }
     public DateTime PublishedAt { get; set; }
     public DateTime? ApplicationDeadline { get; set; }
     public DateTime LastVerifiedAt { get; set; }
     public bool IsActive { get; set; }
+    /// <summary>Yönetici gizledi; eşitleme yeniden yayınlamaz ve geçmişte görünmez.</summary>
+    public bool IsHidden { get; set; }
 }
 
 public sealed class PublicJobAnnouncement
@@ -70,6 +74,30 @@ public sealed class PublicJobAnnouncement
     public string OriginalUrl { get; set; } = "";
     public DateTime LastVerifiedAt { get; set; }
     public bool IsActive { get; set; }
+    /// <summary>Yönetici gizledi; eşitleme yeniden yayınlamaz ve geçmişte görünmez.</summary>
+    public bool IsHidden { get; set; }
+}
+
+public enum SubmissionStatus { Pending, Approved, Rejected }
+
+/// <summary>İşverenin siteden gönderdiği, yönetici onayı bekleyen ilan.</summary>
+public sealed class JobSubmission
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Company { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Category { get; set; } = "";
+    public string City { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string EmploymentType { get; set; } = "";
+    public string WorkModel { get; set; } = "";
+    public string? SalaryRange { get; set; }
+    public string ApplyContact { get; set; } = "";
+    public string SubmitterName { get; set; } = "";
+    public string SubmitterEmail { get; set; } = "";
+    public SubmissionStatus Status { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? ReviewedAt { get; set; }
 }
 
 public sealed class KpssProfile

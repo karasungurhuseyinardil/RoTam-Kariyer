@@ -4,6 +4,7 @@ import { Activity, Bell, BriefcaseBusiness, CheckCircle2, CreditCard, Database, 
 import { Link, NavLink, Navigate, Outlet } from 'react-router-dom'
 import { api, type AccountSummary } from '../../api'
 import { ThemeToggle } from '../../components'
+import { JobSubmissions } from './JobSubmissions'
 
 type DashboardStats = {
   users: number; activeSubscriptions: number; activePrivateJobs: number; activePublicJobs: number
@@ -277,6 +278,7 @@ export function AdminJobsPage() {
   return <>
     <div className="member-heading"><div className="kicker">KAYNAKLAR VE İLANLAR</div><h1>İlan ve kaynak yönetimi</h1></div>
     <div className="form-stack">
+      <JobSubmissions />
       <section className="profile-form form-stack">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <h2><Database size={18} /> İlan kaynakları</h2>
