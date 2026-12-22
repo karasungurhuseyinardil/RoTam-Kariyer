@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using RoTam.Domain;
 using RoTam.Infrastructure;
 
-public sealed class JobSyncWorker(CareerDbContext db, IEnumerable<IJobSourceProvider> providers, JobIngestion ingestion)
+public sealed class JobSyncWorker(CareerDbContext db, IEnumerable<IJobSourceProvider> providers, JobIngestion ingestion, ILogger<JobSyncWorker> log)
 {
     [DisableConcurrentExecution(300)]
     [AutomaticRetry(Attempts = 3)]
@@ -21,13 +21,33 @@ public sealed class JobSyncWorker(CareerDbContext db, IEnumerable<IJobSourceProv
         }
         try
         {
+            var started = DateTime.UtcNow;
             var batch = await provider.FetchAsync(source, ct);
+            int saved = 0, skipped = 0;
+            // Tek hatalı ilan bütün kaynağı durdurmasın.
+            async Task Save(Func<Task> upsert)
+            {
+                try { await upsert(); saved++; }
+                catch (ArgumentException e) { skipped++; log.LogWarning("{Source} ilanı atlandı: {Reason}", source.Code, e.Message); }
+            }
             foreach (var job in batch.Jobs.GroupBy(j => j.ExternalId).Select(g => g.MaxBy(j => j.LastVerifiedAt)!))
-                await ingestion.Upsert(source, job, ct);
+                await Save(() => ingestion.Upsert(source, job, ct));
             foreach (var job in batch.PublicJobs.GroupBy(j => j.ExternalId).Select(g => g.MaxBy(j => j.LastVerifiedAt)!))
-                await ingestion.Upsert(source, job, ct);
-            source.LastSyncStatus = $"Success:{batch.Jobs.Count + batch.PublicJobs.Count}";
+                await Save(() => ingestion.Upsert(source, job, ct));
+            source.LastSyncStatus = skipped == 0 ? $"Success:{saved}" : $"Success:{saved} Skipped:{skipped}";
             source.LastSyncAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(ct);
+            if (batch.IsFullSnapshot && saved > 0)
+            {
+                await db.Jobs.Where(j => j.SourceId == sourceId && j.IsActive && j.LastVerifiedAt < started)
+                    .ExecuteUpdateAsync(s => s.SetProperty(j => j.IsActive, false), ct);
+                await db.PublicJobs.Where(j => j.SourceId == sourceId && j.IsActive && j.LastVerifiedAt < started)
+                    .ExecuteUpdateAsync(s => s.SetProperty(j => j.IsActive, false), ct);
+            }
+        }
+        catch (ProviderNotConfiguredException)
+        {
+            source.LastSyncStatus = "ProviderNotConfigured"; source.LastSyncAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
         }
         catch

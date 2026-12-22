@@ -18,6 +18,18 @@ using RoTam.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+// Jooble anahtarı istek yolunda taşınır; istek adresleri günlüğe yazılmasın.
+builder.Logging.AddFilter("System.Net.Http.HttpClient", LogLevel.Warning);
+void AddJobProvider<T>() where T : class, IJobSourceProvider
+{
+    builder.Services.AddHttpClient<T>(c =>
+    {
+        c.Timeout = TimeSpan.FromSeconds(30);
+        c.MaxResponseContentBufferSize = 8 * 1024 * 1024;
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("RoTamKariyerBot/1.0");
+    }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+    builder.Services.AddScoped<IJobSourceProvider>(sp => sp.GetRequiredService<T>());
+}
 var rawConnection = builder.Configuration.GetConnectionString("Career")
     ?? Environment.GetEnvironmentVariable("DATABASE_URL")
     ?? throw new InvalidOperationException("ConnectionStrings:Career veya DATABASE_URL yapılandırılmalıdır.");
@@ -72,6 +84,12 @@ builder.Services.AddHttpClient<HimalayasJobProvider>(c =>
     c.DefaultRequestHeaders.UserAgent.ParseAdd("RoTamKariyerBot/1.0");
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<IJobSourceProvider>(sp => sp.GetRequiredService<HimalayasJobProvider>());
+AddJobProvider<KamuIlanProvider>();
+AddJobProvider<SmartRecruitersJobProvider>();
+AddJobProvider<LeverJobProvider>();
+AddJobProvider<JoobleJobProvider>();
+builder.Services.AddHttpClient("keep-alive", c => c.Timeout = TimeSpan.FromSeconds(60));
+builder.Services.AddHostedService<KeepAliveService>();
 builder.Services.AddScoped<IJobSourceProvider, LinkedInJobProvider>();
 builder.Services.AddScoped<IJobSourceProvider, IskurJobProvider>();
 builder.Services.AddScoped<IJobSourceProvider, KariyerNetJobProvider>();

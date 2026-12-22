@@ -37,6 +37,9 @@ services:
       # İlk yönetici e-postası (doğrulandıktan sonra otomatik Admin rolü alır; Render Shell gerekmez)
       - key: Admin__BootstrapEmail
         sync: false
+      # https://tr.jooble.org/api/about adresinden alınan ücretsiz anahtar (boşsa Jooble kaynağı atlanır)
+      - key: Providers__Jooble__ApiKey
+        sync: false
       - key: Jobs__Enabled
         value: "true"
       - key: Jobs__WorkerCount

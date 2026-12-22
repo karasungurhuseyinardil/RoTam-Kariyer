@@ -185,7 +185,7 @@ public sealed class JobNotificationWorker(CareerDbContext db)
             join source in db.JobSources.AsNoTracking() on j.SourceId equals source.Id
             where j.IsActive && source.IsEnabled && j.PublishedAt > now.AddDays(-7)
                 && (j.ApplicationDeadline == null || j.ApplicationDeadline > now)
-            orderby j.PublishedAt descending
+            orderby j.InTurkey descending, j.PublishedAt descending
             select j).Take(200).ToListAsync(ct);
         var publicJobs = await (from j in db.PublicJobs.AsNoTracking()
             join source in db.JobSources.AsNoTracking() on j.SourceId equals source.Id

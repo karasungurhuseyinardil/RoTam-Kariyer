@@ -81,6 +81,9 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
         model.Entity<JobListing>().Property(x => x.ExternalId).HasMaxLength(200);
         model.Entity<JobListing>().HasIndex(x => new { x.SourceId, x.ExternalId }).IsUnique();
         model.Entity<JobListing>().HasIndex(x => new { x.IsActive, x.ApplicationDeadline });
+        model.Entity<JobListing>().Property(x => x.Category).HasMaxLength(40);
+        model.Entity<JobListing>().HasIndex(x => new { x.IsActive, x.InTurkey, x.Category });
+        model.Entity<PublicJobAnnouncement>().Property(x => x.Category).HasMaxLength(40);
         model.Entity<PublicJobAnnouncement>().HasOne<JobSource>().WithMany().HasForeignKey(x => x.SourceId);
         model.Entity<PublicJobAnnouncement>().Property(x => x.ExternalId).HasMaxLength(200);
         model.Entity<PublicJobAnnouncement>().HasIndex(x => new { x.SourceId, x.ExternalId }).IsUnique();
@@ -344,6 +347,50 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.AuthorizedApi,
                 IsEnabled = false
+            },
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000009"),
+                Code = "kamu-ilan",
+                Name = "Kamu İlan Portalı",
+                AllowedHost = "kamuilan.sbb.gov.tr",
+                FeedUrl = (string?)null,
+                TargetKind = JobKind.Public,
+                Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = true
+            },
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000010"),
+                Code = "smartrecruiters-tr",
+                Name = "Şirket kariyer sayfaları (SmartRecruiters)",
+                AllowedHost = "jobs.smartrecruiters.com",
+                FeedUrl = (string?)null,
+                TargetKind = JobKind.Private,
+                Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = true
+            },
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000011"),
+                Code = "lever-tr",
+                Name = "Şirket kariyer sayfaları (Lever)",
+                AllowedHost = "jobs.lever.co",
+                FeedUrl = (string?)null,
+                TargetKind = JobKind.Private,
+                Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = true
+            },
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000012"),
+                Code = "jooble-tr",
+                Name = "Jooble Türkiye",
+                AllowedHost = "tr.jooble.org",
+                FeedUrl = (string?)null,
+                TargetKind = JobKind.Private,
+                Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = true
             });
     }
 }

@@ -78,7 +78,7 @@ public sealed class MatchService(CareerDbContext db, IAiProvider provider, AiGat
         var jobs = await (from j in db.Jobs.AsNoTracking()
             join s in db.JobSources.AsNoTracking() on j.SourceId equals s.Id
             where j.IsActive && s.IsEnabled && (j.ApplicationDeadline == null || j.ApplicationDeadline > now)
-            orderby j.PublishedAt descending, j.Id
+            orderby j.InTurkey descending, j.PublishedAt descending, j.Id
             select j).Take(200).ToListAsync(ct);
         var vectors = new Dictionary<Guid, double>();
         if (semantic && jobs.Count > 0)

@@ -32,6 +32,8 @@ public sealed class JobListing
     public string? ExperienceLevel { get; set; }
     public int? MinimumExperienceMonths { get; set; }
     public string? Sector { get; set; }
+    public string? Category { get; set; }
+    public bool InTurkey { get; set; }
     public decimal? MinimumSalary { get; set; }
     public decimal? MaximumSalary { get; set; }
     public string[] RequiredSkills { get; set; } = [];
@@ -50,6 +52,7 @@ public sealed class PublicJobAnnouncement
     public string ExternalId { get; set; } = "";
     public string Institution { get; set; } = "";
     public string Title { get; set; } = "";
+    public string? Category { get; set; }
     public int? Quota { get; set; }
     public string City { get; set; } = "";
     public string? District { get; set; }

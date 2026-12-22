@@ -25,7 +25,18 @@ Kaynak oluştururken kod küçük harf, rakam ve tire içerir. AllowedHost yaln�
 
 Hangfire PostgreSQL depolaması kullanır. Saatlik bakım süresi bitmiş kayıtları pasifleştirir ve etkin yetkili API kaynaklarını kuyruğa alır. Jobs__Enabled=false ayarı sunucuyu ve zamanlamayı kapatır. Hangfire şemasının oluşturulması için uygun veritabanı yetkileri gerekir.
 
-IJobSourceProvider sözleşmesine uyan, kullanım izni doğrulanmış adaptörler DI üzerinden kaydedilebilir. Adaptör kodu kaynak koduyla eşleşir. Henüz LinkedIn, İŞKUR veya başka bir dış API adaptörü bağlı değildir. Yapılandırılmamış kaynak ProviderNotConfigured olarak kaydedilir. İzinsiz veri toplama yapılmaz. Sağlayıcıya özgü kimlik bilgileri secret yönetiminden alınmalıdır.
+IJobSourceProvider sözleşmesine uyan, kullanım izni doğrulanmış adaptörler DI üzerinden kaydedilebilir. Adaptör kodu kaynak koduyla eşleşir. LinkedIn, İŞKUR ve Kariyer.net adaptörleri resmi erişim sağlanana kadar kapalıdır. Yapılandırılmamış kaynak ProviderNotConfigured olarak kaydedilir. İzinsiz veri toplama yapılmaz. Sağlayıcıya özgü kimlik bilgileri secret yönetiminden alınmalıdır.
+
+### Türkiye kaynakları ve meslek grupları
+
+| Kod | Kaynak | Not |
+| --- | --- | --- |
+| kamu-ilan | Kamu İlan Portalı (kamuilan.sbb.gov.tr) | Tek istekle bütün açık kamu ilanları okunur. İptal ve düzeltme ilanları atlanır. Portalın detay bağlantıları oturuma özel olduğu için portal ana sayfasına yönlendirilir. |
+| smartrecruiters-tr | SmartRecruiters Posting API | Şirket listesi Providers__SmartRecruiters__Companies ile değişir (kimlik=Ad;kimlik=Ad). |
+| lever-tr | Lever Postings API | Şirket listesi Providers__Lever__Companies ile değişir. |
+| jooble-tr | Jooble REST API | Providers__Jooble__ApiKey gerekir. Ücretsiz anahtar günde 100 istek verir, her eşitleme 22 istek kullanır. |
+
+İlk üç kaynak bütün açık ilanlarını döndürür. Listeden kalkan ilan sonraki eşitlemede yayından kalkar. Meslek grubu, ilan başlığından JobCategories sınıfındaki anahtar kelimelerle belirlenir. GET /api/v1/jobs/categories açık ilanı olan grupları sayılarıyla döndürür. /jobs ve /public-jobs uçları category, /jobs ucu ayrıca inTurkey parametresini kabul eder.
 
 ## Arama ve uygunluk
 

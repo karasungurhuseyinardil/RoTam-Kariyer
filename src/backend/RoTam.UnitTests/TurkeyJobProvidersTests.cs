@@ -1,0 +1,118 @@
+using System.Text.Json;
+using RoTam.Application;
+using RoTam.Domain;
+using RoTam.Infrastructure;
+
+namespace RoTam.UnitTests;
+
+public sealed class TurkeyJobProvidersTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 22, 12, 0, 0, TimeSpan.Zero);
+    private static JobSource Source(string code, string host) =>
+        new() { Code = code, Name = code, AllowedHost = host, Mode = JobSourceMode.AuthorizedApi, IsEnabled = true };
+
+    [Fact]
+    public void KamuIlanParsesOpenRecruitmentsAndSkipsCancellations()
+    {
+        static string Row(string org, string title, string dates) =>
+            $"<a href='ilanDetay.aspx?kod=x'><div><p class='alt_p1'>{org}</p><p class='alt_p2'> {title}<em style='color: #ff3d00' > ( {dates}) </em> </p></div></a>";
+        var html = Row("KONYA BÜYÜKŞEHİR BELEDİYE BAŞKANLIĞI", "100 İTFAİYE ERİ ALACAK", "25 Ocak - 29 Ocak")
+            + Row("T.C.DEVLET DEMİRYOLLARI", "77 SüREKLİ İŞÇİ ALACAK", "21 Aralık - 5 Ocak")
+            + Row("MERSİN ÜNİVERSİTESİ", "İPTAL İLANI", "22 Aralık - 29 Aralık")
+            + Row("EGE ÜNİVERSİTESİ", "2 MEMUR ALACAK", "1 Aralık - 10 Aralık");
+
+        var batch = KamuIlanProvider.Parse(Source("kamu-ilan", "kamuilan.sbb.gov.tr"), html, Now);
+
+        Assert.True(batch.IsFullSnapshot);
+        Assert.Equal(2, batch.PublicJobs.Count);
+        var fire = batch.PublicJobs[0];
+        Assert.Equal("Konya Büyükşehir Belediye Başkanlığı", fire.Institution);
+        Assert.Equal("100 İtfaiye Eri Alacak", fire.Title);
+        Assert.Equal((100, "Konya"), (fire.Quota, fire.City));
+        Assert.Equal(new DateTimeOffset(2027, 1, 29, 23, 59, 59, TimeSpan.FromHours(3)), fire.ApplicationDeadline);
+        var rail = batch.PublicJobs[1];
+        Assert.Equal("T.C.Devlet Demiryolları", rail.Institution);
+        Assert.Equal("77 Sürekli İşçi Alacak", rail.Title);
+        Assert.Equal((2026, 2027), (rail.StartDate.Year, rail.ApplicationDeadline.Year));
+        Assert.False(rail.RequirementsVerified);
+    }
+
+    [Theory]
+    [InlineData(JobKind.Private, "Aşçıbaşı", "asci-mutfak")]
+    [InlineData(JobKind.Private, "Chef De Partie - Pastry", "asci-mutfak")]
+    [InlineData(JobKind.Private, "WAITER", "garson-otel")]
+    [InlineData(JobKind.Private, "Kat Şefi", "garson-otel")]
+    [InlineData(JobKind.Private, "Senior Software Engineer", "yazilim")]
+    [InlineData(JobKind.Private, "YAZILIM GELİŞTİRİCİ", "yazilim")]
+    [InlineData(JobKind.Private, "Trendyol Express - Şube Lideri - Edirne", "surucu-lojistik")]
+    [InlineData(JobKind.Private, "Zxq", null)]
+    [InlineData(JobKind.Public, "44 ÖĞRETİM ÜYESİ ALACAK", "akademik")]
+    [InlineData(JobKind.Public, "9 SÖZLEŞMELİ BİLİŞİM PERSONELİ ALACAK", "yazilim")]
+    [InlineData(JobKind.Public, "31 ZABITA MEMURU ALACAK", "guvenlik-itfaiye")]
+    [InlineData(JobKind.Public, "146 MEMUR ALACAK", "memur")]
+    public void ClassifiesTitles(JobKind kind, string title, string? expected) =>
+        Assert.Equal(expected, JobCategories.Classify(kind, title));
+
+    [Theory]
+    [InlineData("Istanbul, İstanbul, Türkiye", true)]
+    [InlineData("Turkey, Germany", true)]
+    [InlineData("Nuremberg", false)]
+    public void DetectsTurkey(string location, bool expected) => Assert.Equal(expected, TurkishPlaces.IsInTurkey(location));
+
+    [Fact]
+    public void LeverKeepsOnlyTurkishPostings()
+    {
+        using var doc = JsonDocument.Parse("""
+        [{"id":"1","text":"Data Engineer","country":"TR","hostedUrl":"https://jobs.lever.co/trendyol/1","createdAt":1791874258373,
+          "descriptionPlain":"Ekip","workplaceType":"hybrid","categories":{"location":"Istanbul / Maslak","commitment":"Full-time"},
+          "lists":[{"text":"Görevler","content":"<li>SQL</li>"}]},
+         {"id":"2","text":"Lead","country":"GR","hostedUrl":"https://jobs.lever.co/trendyol/2","categories":{"location":"Athens"}},
+         {"id":"3","text":"Sahte","country":"TR","hostedUrl":"https://evil.example/3","categories":{"location":"Istanbul"}}]
+        """);
+        var job = Assert.Single(LeverJobProvider.Parse(Source("lever-tr", "jobs.lever.co"), "Trendyol", doc.RootElement, Now));
+        Assert.Equal(("Trendyol", "Hibrit", true), (job.Company, job.WorkModel, job.InTurkey));
+        Assert.Contains("Görevler: SQL", job.Description);
+    }
+
+    [Fact]
+    public void SmartRecruitersMapsPosting()
+    {
+        using var doc = JsonDocument.Parse("""
+        {"id":"744","name":"Chef De Partie","postingUrl":"https://jobs.smartrecruiters.com/AccorHotel/744-chef","releasedDate":"2026-12-20T10:00:00Z",
+         "location":{"city":"Istanbul","fullLocation":"Istanbul, Türkiye","remote":false,"hybrid":false},"typeOfEmployment":{"label":"Full-time"},
+         "jobAd":{"sections":{"jobDescription":{"text":"<p>Mutfak</p>"}}}}
+        """);
+        var job = SmartRecruitersJobProvider.ParseDetail(Source("smartrecruiters-tr", "jobs.smartrecruiters.com"), "Accor", doc.RootElement, Now);
+        Assert.NotNull(job);
+        Assert.Equal(("Mutfak", "Yerinde", "Istanbul, Türkiye"), (job.Description, job.WorkModel, job.Location));
+    }
+
+    private sealed class StubHandler(string json) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage { Content = new StringContent(json) });
+    }
+
+    [Fact]
+    public async Task HimalayasAcceptsNullSalary()
+    {
+        using var client = new HttpClient(new StubHandler("""
+        {"jobs":[{"title":"Engineer","companyName":"Acme","applicationLink":"https://himalayas.app/jobs/1","guid":"1","minSalary":null,"maxSalary":null,"pubDate":null,"expiryDate":null}]}
+        """));
+        var batch = await new HimalayasJobProvider(client).FetchAsync(Source("himalayas", "himalayas.app"), CancellationToken.None);
+        Assert.Null(Assert.Single(batch.Jobs).MinimumSalary);
+    }
+
+    [Fact]
+    public void JoobleMapsJobsAndDropsStaleOrForeignLinks()
+    {
+        using var doc = JsonDocument.Parse("""
+        {"totalCount":3,"jobs":[
+         {"id":-123,"title":"<b>Aşçı</b>","location":"İzmir","snippet":"Restoran","salary":"","link":"https://tr.jooble.org/desc/1","company":"Lokanta","updated":"2026-12-20T00:00:00.0000000"},
+         {"id":2,"title":"Aşçı","link":"https://tr.jooble.org/desc/2","updated":"2026-01-01T00:00:00"},
+         {"id":3,"title":"Aşçı","link":"https://evil.example/3","updated":"2026-12-20T00:00:00"}]}
+        """);
+        var job = Assert.Single(JoobleJobProvider.Parse(Source("jooble-tr", "tr.jooble.org"), "asci-mutfak", doc.RootElement, Now));
+        Assert.Equal(("-123", "Aşçı", "asci-mutfak", null), (job.ExternalId, job.Title, job.Category, job.SalaryRange));
+    }
+}

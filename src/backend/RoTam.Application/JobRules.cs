@@ -63,7 +63,8 @@ public sealed record JobInput(Guid SourceId, string ExternalId, string Title, st
     string Location, string? SalaryRange, string EmploymentType, string WorkModel, string? ExperienceLevel,
     string[] RequiredSkills, string[] PreferredSkills, string OriginalUrl, DateTimeOffset PublishedAt,
     DateTimeOffset? ApplicationDeadline, DateTimeOffset LastVerifiedAt, bool IsActive,
-    int? MinimumExperienceMonths = null, string? Sector = null, decimal? MinimumSalary = null, decimal? MaximumSalary = null);
+    int? MinimumExperienceMonths = null, string? Sector = null, decimal? MinimumSalary = null, decimal? MaximumSalary = null,
+    string? Category = null, bool? InTurkey = null);
 public sealed record PublicJobInput(Guid SourceId, string ExternalId, string Institution, string Title, int? Quota,
     string City, string? District, EducationLevel? EducationLevel, string? Department, string? ScoreType,
     int? ExamYear, decimal? MinimumScore, decimal? HistoricalBaseScore, string[] QualificationCodes,

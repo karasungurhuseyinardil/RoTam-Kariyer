@@ -489,6 +489,10 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("ApplicationDeadline")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Category")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<string>("Company")
                         .IsRequired()
                         .HasColumnType("text");
@@ -508,6 +512,9 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("InTurkey")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
@@ -568,6 +575,8 @@ namespace RoTam.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("SourceId", "ExternalId")
                         .IsUnique();
+
+                    b.HasIndex("IsActive", "InTurkey", "Category");
 
                     b.ToTable("Jobs");
                 });
@@ -765,6 +774,46 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             IsEnabled = false,
                             Mode = "AuthorizedApi",
                             Name = "Kariyer.net (İş Ortağı API)",
+                            TargetKind = "Private"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000009"),
+                            AllowedHost = "kamuilan.sbb.gov.tr",
+                            Code = "kamu-ilan",
+                            IsEnabled = true,
+                            Mode = "AuthorizedApi",
+                            Name = "Kamu İlan Portalı",
+                            TargetKind = "Public"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000010"),
+                            AllowedHost = "jobs.smartrecruiters.com",
+                            Code = "smartrecruiters-tr",
+                            IsEnabled = true,
+                            Mode = "AuthorizedApi",
+                            Name = "Şirket kariyer sayfaları (SmartRecruiters)",
+                            TargetKind = "Private"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000011"),
+                            AllowedHost = "jobs.lever.co",
+                            Code = "lever-tr",
+                            IsEnabled = true,
+                            Mode = "AuthorizedApi",
+                            Name = "Şirket kariyer sayfaları (Lever)",
+                            TargetKind = "Private"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000012"),
+                            AllowedHost = "tr.jooble.org",
+                            Code = "jooble-tr",
+                            IsEnabled = true,
+                            Mode = "AuthorizedApi",
+                            Name = "Jooble Türkiye",
                             TargetKind = "Private"
                         });
                 });
@@ -1291,6 +1340,10 @@ namespace RoTam.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("ApplicationDeadline")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
 
                     b.Property<string>("City")
                         .IsRequired()

@@ -132,7 +132,7 @@ public sealed class ArbeitnowJobProvider(HttpClient client) : IJobSourceProvider
             var tags = item.TryGetProperty("tags", out var tg) && tg.ValueKind == JsonValueKind.Array
                 ? tg.EnumerateArray().Select(x => x.GetString()?.Trim()).Where(x => !string.IsNullOrWhiteSpace(x) && x!.Length <= 80).Cast<string>().Take(15).ToArray()
                 : [];
-            var published = item.TryGetProperty("created_at", out var ca) && ca.TryGetInt64(out var unix)
+            var published = item.TryGetProperty("created_at", out var ca) && ca.ValueKind == JsonValueKind.Number && ca.TryGetInt64(out var unix)
                 ? DateTimeOffset.FromUnixTimeSeconds(unix) : now.AddDays(-1);
             if (published > now) published = now;
 
@@ -328,16 +328,16 @@ public sealed class HimalayasJobProvider(HttpClient client) : IJobSourceProvider
                 : [];
             var empType = item.TryGetProperty("employmentType", out var et) && !string.IsNullOrWhiteSpace(et.GetString())
                 ? et.GetString()!.Trim() : "Tam zamanlı";
-            var minSal = item.TryGetProperty("minSalary", out var mins) && mins.TryGetDecimal(out var minDec) && minDec >= 0 ? minDec : (decimal?)null;
-            var maxSal = item.TryGetProperty("maxSalary", out var maxs) && maxs.TryGetDecimal(out var maxDec) && maxDec >= 0 ? maxDec : (decimal?)null;
+            var minSal = item.TryGetProperty("minSalary", out var mins) && mins.ValueKind == JsonValueKind.Number && mins.TryGetDecimal(out var minDec) && minDec >= 0 ? minDec : (decimal?)null;
+            var maxSal = item.TryGetProperty("maxSalary", out var maxs) && maxs.ValueKind == JsonValueKind.Number && maxs.TryGetDecimal(out var maxDec) && maxDec >= 0 ? maxDec : (decimal?)null;
             if (minSal > maxSal) maxSal = minSal;
             var curr = item.TryGetProperty("currency", out var cr) ? cr.GetString() ?? "" : "";
             string? salaryRange = minSal is not null || maxSal is not null
                 ? $"{minSal?.ToString("0") ?? "?"}-{maxSal?.ToString("0") ?? "?"} {curr}".Trim() : null;
-            var published = item.TryGetProperty("pubDate", out var pd) && pd.TryGetInt64(out var pubUnix)
+            var published = item.TryGetProperty("pubDate", out var pd) && pd.ValueKind == JsonValueKind.Number && pd.TryGetInt64(out var pubUnix)
                 ? DateTimeOffset.FromUnixTimeSeconds(pubUnix) : now.AddHours(-1);
             if (published > now) published = now;
-            var deadline = item.TryGetProperty("expiryDate", out var ed) && ed.TryGetInt64(out var expUnix)
+            var deadline = item.TryGetProperty("expiryDate", out var ed) && ed.ValueKind == JsonValueKind.Number && ed.TryGetInt64(out var expUnix)
                 ? DateTimeOffset.FromUnixTimeSeconds(expUnix) : now.AddDays(30);
             if (deadline <= published) deadline = now.AddDays(30);
 

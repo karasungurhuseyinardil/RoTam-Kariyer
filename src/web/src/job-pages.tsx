@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Bookmark, BriefcaseBusiness, Building2, CalendarDays, ClipboardList, ExternalLink, GraduationCap, MapPin, Search, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bookmark, BriefcaseBusiness, Building2, CalendarDays, ClipboardList, ExternalLink, Globe2, GraduationCap, MapPin, Search, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { api, ApiError } from './api'
 import { useAuth, useMembership } from './auth'
@@ -14,8 +14,9 @@ type JobSummary = {
   id: string; title: string; source: string; originalUrl: string; lastVerifiedAt: string
   company?: string; institution?: string; location?: string; city?: string; workModel?: string
   employmentType?: string; publishedAt?: string; applicationDeadline?: string | null
-  educationLevel?: string | null; quota?: number | null
+  educationLevel?: string | null; quota?: number | null; startDate?: string
 }
+type Category = { code: string; name: string; count: number }
 type Page = { items: JobSummary[]; total: number; page: number; size: number }
 type JobDetail = {
   id: string; title: string; originalUrl: string; lastVerifiedAt: string; applicationDeadline: string | null
@@ -38,17 +39,21 @@ export function JobDiscover() {
   const { state } = useAuth()
   const { isPaidMember, isCheckingMembership } = useMembership()
   const [kind, setKind] = useState<'ozel' | 'kamu'>('ozel')
+  const [inTurkey, setInTurkey] = useState(true)
+  const [category, setCategory] = useState('')
   const [advanced, setAdvanced] = useState(false)
   const [draft, setDraft] = useState({ q: '', city: '', workModel: '', employmentType: '', minSalary: '', skill: '' })
   const [filters, setFilters] = useState(draft)
   const [page, setPage] = useState(1)
   const useAdv = kind === 'ozel' && advanced && (!!filters.workModel || !!filters.employmentType || !!filters.minSalary || !!filters.skill)
   const result = useQuery({
-    queryKey: ['jobs', kind, useAdv, filters, page],
+    queryKey: ['jobs', kind, inTurkey, category, useAdv, filters, page],
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), size: '20' })
       if (filters.q) params.set('q', filters.q)
       if (filters.city) params.set('city', filters.city)
+      if (category) params.set('category', category)
+      if (kind === 'ozel') params.set('inTurkey', String(inTurkey))
       if (useAdv) {
         if (filters.workModel) params.set('workModel', filters.workModel)
         if (filters.employmentType) params.set('employmentType', filters.employmentType)
@@ -59,11 +64,15 @@ export function JobDiscover() {
       return api<Page>((kind === 'kamu' ? '/public-jobs?' : '/jobs?') + params)
     },
   })
-  const hasSearch = !!(filters.q || filters.city || useAdv)
+  const categories = useQuery({
+    queryKey: ['job-categories', kind, inTurkey],
+    queryFn: () => api<Category[]>('/jobs/categories?' + (kind === 'kamu' ? 'kind=Public' : 'kind=Private&inTurkey=' + inTurkey)),
+  })
+  const hasSearch = !!(filters.q || filters.city || category || useAdv)
   const canFallbackDemo = !isPaidMember && !isCheckingMembership && !hasSearch
     && (result.isError || (result.isSuccess && !result.data?.items.length))
   const demoItems = kind === 'kamu' ? DEMO_PUBLIC_JOBS : DEMO_PRIVATE_JOBS
-  const items = result.data?.items.length ? result.data.items : (canFallbackDemo ? demoItems : [])
+  const items: JobSummary[] = result.data?.items.length ? result.data.items : (canFallbackDemo ? demoItems : [])
   const total = result.data?.items.length ? result.data.total : (canFallbackDemo ? demoItems.length : 0)
   const pageSize = result.data?.size || 20
   return <main className="container page-wrap jobs-page">
@@ -72,7 +81,8 @@ export function JobDiscover() {
     <div className="job-tabs" role="tablist" aria-label="İlan türü">
       {([['ozel', 'Özel sektör', BriefcaseBusiness], ['kamu', 'Kamu ve KPSS', GraduationCap]] as const).map(([id, label, Icon]) =>
         <button role="tab" aria-selected={kind === id} className={kind === id ? 'selected' : ''} key={id}
-          onClick={() => { setKind(id); setPage(1) }}><Icon size={18} /> {label}</button>)}
+          onClick={() => { setKind(id); setCategory(''); setPage(1) }}><Icon size={18} /> {label}</button>)}
+      {kind === 'ozel' && <button type="button" aria-pressed={!inTurkey} className={inTurkey ? '' : 'selected'} onClick={() => { setInTurkey(v => !v); setCategory(''); setPage(1) }}><Globe2 size={17} /> Yurt dışı ve uzaktan</button>}
       {kind === 'ozel' && state === 'member' && <button type="button" className={advanced ? 'selected' : ''} onClick={() => setAdvanced(a => !a)}><SlidersHorizontal size={17} /> Gelişmiş filtreler</button>}
     </div>
     <form className="job-search" onSubmit={e => {
@@ -93,6 +103,11 @@ export function JobDiscover() {
         setDraft(empty); setFilters(empty); setPage(1)
       }}>Temizle</button>}
     </form>
+    {!!categories.data?.length && <div className="job-categories" role="group" aria-label="Meslek grubu">
+      {[{ code: '', name: 'Tüm meslekler', count: 0 }, ...categories.data].map(c =>
+        <button type="button" key={c.code} aria-pressed={category === c.code} className={category === c.code ? 'selected' : ''}
+          onClick={() => { setCategory(c.code); setPage(1) }}>{c.name}{c.count > 0 && <small> {c.count}</small>}</button>)}
+    </div>}
     <SlowLoadingNotice active={result.isPending} />
     {result.isPending ? <div className="job-list">{[1, 2, 3].map(n => <div className="skeleton" key={n} />)}</div> :
       result.isError && !canFallbackDemo ? (result.error instanceof ApiError && result.error.status === 403
@@ -106,6 +121,7 @@ export function JobDiscover() {
             <p>{job.company || job.institution}</p><div className="job-meta"><span><MapPin size={15} />{job.location || job.city}</span>
               {job.workModel && <span><BriefcaseBusiness size={15} />{job.workModel}</span>}
               {job.educationLevel && <span><GraduationCap size={16} />{educationNames[job.educationLevel] || job.educationLevel}</span>}
+              {job.startDate && Date.parse(job.startDate) > Date.now() && <span><CalendarDays size={15} />Başvuru {dateText(job.startDate)} tarihinde açılıyor</span>}
               {job.applicationDeadline && <span><CalendarDays size={15} />Son gün {dateText(job.applicationDeadline)}</span>}</div>
             <small className="muted">Son kontrol {dateText(job.lastVerifiedAt)}{stale(job.lastVerifiedAt) ? ' · Yeniden doğrulanmalı' : ''}</small>
           </div><Link className="button secondary" to={'/ilanlar/' + kind + '/' + job.id}>Detay <ArrowRight size={16} /></Link>

@@ -1,0 +1,13 @@
+# Render ücretsiz API servisini dışarıdan uyanık tutar (API içindeki KeepAliveService'in yedeği).
+name: keep-alive
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 15 --max-time 90 https://rotam-api-2zr2.onrender.com/health/live

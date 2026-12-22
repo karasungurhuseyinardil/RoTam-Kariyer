@@ -64,7 +64,7 @@ public static class CareerIntelligenceAndKvkkEndpoints
         api.MapGet("/jobs/advanced", async (
             CareerDbContext db,
             string? q, string? city, string? workModel, string? employmentType,
-            decimal? minSalary, string? skill, int? page, int? size,
+            decimal? minSalary, string? skill, string? category, bool? inTurkey, int? page, int? size,
             CancellationToken ct) =>
         {
             if (q?.Length > 150 || city?.Length > 100 || workModel?.Length > 80 || employmentType?.Length > 80
@@ -81,6 +81,8 @@ public static class CareerIntelligenceAndKvkkEndpoints
             if (!string.IsNullOrWhiteSpace(city)) { var p = Pattern(city); query = query.Where(x => EF.Functions.ILike(x.Job.Location, p, "\\")); }
             if (!string.IsNullOrWhiteSpace(workModel)) { var p = Pattern(workModel); query = query.Where(x => EF.Functions.ILike(x.Job.WorkModel, p, "\\")); }
             if (!string.IsNullOrWhiteSpace(employmentType)) { var p = Pattern(employmentType); query = query.Where(x => EF.Functions.ILike(x.Job.EmploymentType, p, "\\")); }
+            if (!string.IsNullOrWhiteSpace(category)) query = query.Where(x => x.Job.Category == category);
+            if (inTurkey is not null) query = query.Where(x => x.Job.InTurkey == inTurkey);
             if (minSalary is not null) query = query.Where(x => x.Job.MaximumSalary == null || x.Job.MaximumSalary >= minSalary);
             if (!string.IsNullOrWhiteSpace(skill))
             {

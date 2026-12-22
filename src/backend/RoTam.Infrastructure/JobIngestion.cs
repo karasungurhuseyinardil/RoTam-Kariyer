@@ -4,7 +4,8 @@ using RoTam.Domain;
 
 namespace RoTam.Infrastructure;
 
-public sealed record SourceBatch(IReadOnlyList<JobInput> Jobs, IReadOnlyList<PublicJobInput> PublicJobs);
+// IsFullSnapshot: kaynak tüm açık ilanlarını döndürür; listede olmayan eski kayıtlar yayından kaldırılır.
+public sealed record SourceBatch(IReadOnlyList<JobInput> Jobs, IReadOnlyList<PublicJobInput> PublicJobs, bool IsFullSnapshot = false);
 
 // Yalnızca erişimi ve kullanım izni doğrulanmış adaptörler DI üzerinden kaydedilir.
 public interface IJobSourceProvider
@@ -34,7 +35,8 @@ public sealed class JobIngestion(CareerDbContext db)
             || !Strings(input.PreferredSkills, 100, 100) || input.PublishedAt > input.LastVerifiedAt
             || input.ApplicationDeadline <= input.PublishedAt || input.MinimumExperienceMonths is < 0 or > 1200
             || input.MinimumSalary is < 0 || input.MaximumSalary is < 0 || input.MinimumSalary > input.MaximumSalary
-            || input.Sector?.Length > 100)
+            || input.Sector?.Length > 100
+            || (input.Category is not null && !JobCategories.IsKnown(JobKind.Private, input.Category)))
             throw new ArgumentException("İlan alanlarını ve tarihlerini kontrol edin.");
         var job = await db.Jobs.SingleOrDefaultAsync(x => x.SourceId == source.Id && x.ExternalId == input.ExternalId, ct);
         if (job is null) { job = new JobListing { SourceId = source.Id, ExternalId = input.ExternalId }; db.Jobs.Add(job); }
@@ -47,6 +49,8 @@ public sealed class JobIngestion(CareerDbContext db)
         job.OriginalUrl = input.OriginalUrl; job.PublishedAt = input.PublishedAt.UtcDateTime;
         job.ApplicationDeadline = input.ApplicationDeadline?.UtcDateTime; job.LastVerifiedAt = input.LastVerifiedAt.UtcDateTime;
         job.IsActive = input.IsActive;
+        job.Category = JobCategories.Classify(JobKind.Private, input.Title) ?? input.Category;
+        job.InTurkey = input.InTurkey ?? TurkishPlaces.IsInTurkey(input.Location);
     }
 
     public async Task Upsert(JobSource source, PublicJobInput input, CancellationToken ct)
@@ -69,5 +73,6 @@ public sealed class JobIngestion(CareerDbContext db)
         job.SpecialConditions = input.SpecialConditions; job.RequirementsVerified = input.RequirementsVerified;
         job.StartDate = input.StartDate.UtcDateTime; job.ApplicationDeadline = input.ApplicationDeadline.UtcDateTime;
         job.OriginalUrl = input.OriginalUrl; job.LastVerifiedAt = input.LastVerifiedAt.UtcDateTime; job.IsActive = input.IsActive;
+        job.Category = JobCategories.Classify(JobKind.Public, input.Title);
     }
 }
