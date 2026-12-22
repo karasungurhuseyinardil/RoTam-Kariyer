@@ -18,6 +18,7 @@ public static class JobCategories
     [
         Define("asci-mutfak", "Aşçılık ve mutfak", "asci", "mutfak", "chef", "cook", "kitchen", "komi\\b", "commis",
             "pasta", "pastry", "firinci", "baker\\b", "kasap", "bulasik", "steward", "pizza", "sous"),
+        Define("kuafor-guzellik", "Kuaför ve güzellik", "kuafor", "berber", "guzellik", "manikur", "estetisyen", "hairdresser", "makyaj"),
         Define("garson-otel", "Garson, otel ve turizm", "garson", "waiter", "waitress", "barista", "barmen", "bartender", "resepsiyon",
             "recepsi", "reception", "otel", "hotel", "housekeep", "kat gorevli", "kat sefi", "bellboy", "bellman", "concierge", "hostes",
             "f&b", "food & beverage", "night auditor", "front (?:office|desk)", "reservation", "rezervasyon", "restoran", "restaurant",

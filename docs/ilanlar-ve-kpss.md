@@ -34,7 +34,7 @@ IJobSourceProvider sözleşmesine uyan, kullanım izni doğrulanmış adaptörle
 | kamu-ilan | Kamu İlan Portalı (kamuilan.sbb.gov.tr) | Tek istekle bütün açık kamu ilanları okunur. İptal ve düzeltme ilanları atlanır. Portalın detay bağlantıları oturuma özel olduğu için portal ana sayfasına yönlendirilir. Portal Render sunucusuna 403 döndürdüğü için sayfayı Windows'taki zamanlanmış görev indirir (tools/kamu-ilan/install.ps1) ve POST /api/v1/ingest/kamu-ilan ucuna Ingest__Key ile gönderir. |
 | smartrecruiters-tr | SmartRecruiters Posting API | Şirket listesi Providers__SmartRecruiters__Companies ile değişir (kimlik=Ad;kimlik=Ad). |
 | lever-tr | Lever Postings API | Şirket listesi Providers__Lever__Companies ile değişir. |
-| jooble-tr | Jooble REST API | Providers__Jooble__ApiKey gerekir. Ücretsiz anahtar günde 100 istek verir, her eşitleme 22 istek kullanır. |
+| jooble-tr | Jooble REST API | Providers__Jooble__ApiKey gerekir. Ücretsiz anahtar günde 100 istek verir, her eşitleme 25 istek kullanır. |
 
 İlk üç kaynak bütün açık ilanlarını döndürür. Listeden kalkan ilan sonraki eşitlemede yayından kalkar. Meslek grubu, ilan başlığından JobCategories sınıfındaki anahtar kelimelerle belirlenir. GET /api/v1/jobs/categories açık ilanı olan grupları sayılarıyla döndürür. /jobs ve /public-jobs uçları category, /jobs ucu ayrıca inTurkey parametresini kabul eder.
 

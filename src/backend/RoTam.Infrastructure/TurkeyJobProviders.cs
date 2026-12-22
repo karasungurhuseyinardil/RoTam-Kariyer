@@ -241,7 +241,8 @@ public sealed class JoobleJobProvider(HttpClient client, IConfiguration config) 
         ("surucu-lojistik", "şoför"), ("surucu-lojistik", "kurye"), ("surucu-lojistik", "depo elemanı"), ("muhasebe-finans", "muhasebe elemanı"),
         ("saglik", "hemşire"), ("guvenlik-temizlik", "güvenlik görevlisi"), ("guvenlik-temizlik", "temizlik personeli"),
         ("teknik-uretim", "teknisyen"), ("teknik-uretim", "üretim operatörü"), ("teknik-uretim", "mühendis"), ("egitim", "öğretmen"),
-        ("ofis-idari", "ofis asistanı"), ("ofis-idari", "müşteri temsilcisi"), ("pazarlama-tasarim", "grafik tasarımcı")
+        ("ofis-idari", "ofis asistanı"), ("ofis-idari", "müşteri temsilcisi"), ("pazarlama-tasarim", "grafik tasarımcı"),
+        ("kuafor-guzellik", "kuaför"), ("teknik-uretim", "kaynakçı"), ("ofis-idari", "çağrı merkezi")
     ];
 
     public string Code => "jooble-tr";
