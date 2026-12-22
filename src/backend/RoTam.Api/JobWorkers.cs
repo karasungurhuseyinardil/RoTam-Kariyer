@@ -138,7 +138,7 @@ public sealed class RecurringJobSetup(
                     var staleCutoff = DateTime.UtcNow.AddHours(-6);
                     var dueSources = await db.JobSources.AsNoTracking()
                         .Where(s => s.IsEnabled && s.Mode == JobSourceMode.AuthorizedApi
-                            && (s.LastSyncAt == null || s.LastSyncAt < staleCutoff))
+                            && (s.LastSyncAt == null || s.LastSyncAt < staleCutoff || s.LastSyncStatus == "ProviderNotConfigured"))
                         .Select(s => s.Id).ToListAsync(stoppingToken);
                     foreach (var id in dueSources) jobs.Enqueue<JobSyncWorker>(w => w.Run(id, CancellationToken.None));
                 }
