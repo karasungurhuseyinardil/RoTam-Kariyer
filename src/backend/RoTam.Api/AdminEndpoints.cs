@@ -9,6 +9,7 @@ using RoTam.Infrastructure;
 
 public sealed record LockUserInput(bool Locked);
 public sealed record AdminRoleInput(bool IsAdmin);
+public sealed record GrantMembershipInput(Guid PlanId, int Days);
 public sealed record PlanPriceCreateInput(string Period, decimal Amount, string Currency, bool IsActive);
 public sealed record PlanPriceUpdateInput(decimal Amount, string Currency, bool IsActive);
 public sealed record PlanFeatureItem(string Feature, int? MonthlyQuota);
@@ -67,7 +68,8 @@ public static class AdminEndpoints
             var ids = raw.Select(u => u.Id).ToArray();
             var activeSubs = await db.Subscriptions.AsNoTracking()
                 .Where(s => ids.Contains(s.UserId) && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled) && s.EndDate > DateTime.UtcNow)
-                .Select(s => new { s.UserId, Status = s.Status.ToString() })
+                .Join(db.Plans, s => s.PlanId, p => p.Id, (s, p) => new { s.UserId, plan = p.Name, s.EndDate, isManual = s.PaymentProvider == ManualMembership.Provider })
+                .OrderByDescending(s => s.EndDate)
                 .ToListAsync(ct);
             var adminIds = (await users.GetUsersInRoleAsync("Admin")).Select(u => u.Id).ToHashSet();
 
@@ -76,7 +78,7 @@ public static class AdminEndpoints
                 u.Id, u.Email, u.EmailConfirmed,
                 locked = u.LockoutEnd != null && u.LockoutEnd > DateTimeOffset.UtcNow,
                 isAdmin = adminIds.Contains(u.Id),
-                activeSubscription = activeSubs.FirstOrDefault(s => s.UserId == u.Id)?.Status
+                memberships = activeSubs.Where(s => s.UserId == u.Id).Select(s => new { s.plan, s.EndDate, s.isManual })
             }).ToList();
             return Results.Ok(new { items = rows, total, page = p, size = 20 });
         });
@@ -91,6 +93,43 @@ public static class AdminEndpoints
             if (input.IsAdmin && !await users.IsInRoleAsync(target, "Admin")) await users.AddToRoleAsync(target, "Admin");
             if (!input.IsAdmin && await users.IsInRoleAsync(target, "Admin")) await users.RemoveFromRoleAsync(target, "Admin");
             AddAudit(db, actor, input.IsAdmin ? "AdminRoleGranted" : "AdminRoleRevoked", "User", id.ToString(), $"Yönetici rolü {(input.IsAdmin ? "verildi" : "kaldırıldı")}.");
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
+        admin.MapPost("/users/{id:guid}/membership", async (Guid id, GrantMembershipInput input, ClaimsPrincipal actor, CareerDbContext db, CancellationToken ct) =>
+        {
+            if (!ManualMembership.IsValidDuration(input.Days)) return Problem(400, "Süre 30, 90 veya 365 gün olmalı.");
+            var confirmed = await db.Users.Where(u => u.Id == id).Select(u => (bool?)u.EmailConfirmed).SingleOrDefaultAsync(ct);
+            if (confirmed is null) return Results.NotFound();
+            if (confirmed == false) return Problem(400, "Yalnızca e-postası doğrulanmış kullanıcılara üyelik verilebilir.");
+            var plan = await db.Plans.AsNoTracking().SingleOrDefaultAsync(p => p.Id == input.PlanId && p.IsActive, ct);
+            if (plan is null) return Problem(400, "Etkin bir paket seçin.");
+            var now = DateTime.UtcNow;
+            var current = await db.Subscriptions.Where(s => s.UserId == id && s.PlanId == plan.Id && s.PaymentProvider == ManualMembership.Provider
+                && s.Status == SubscriptionStatus.Active && s.EndDate > now).OrderByDescending(s => s.EndDate).FirstOrDefaultAsync(ct);
+            var granted = ManualMembership.Grant(current, id, plan.Id, input.Days, now);
+            if (granted != current) db.Subscriptions.Add(granted);
+            var summary = $"{plan.Name} üyeliği {input.Days} gün {(granted == current ? "uzatıldı" : "verildi")}. Bitiş {granted.EndDate:yyyy-MM-dd}.";
+            db.SubscriptionEvents.Add(new SubscriptionEvent { SubscriptionId = granted.Id, EventType = "ManualGrant", Detail = summary, OccurredAt = now });
+            AddAudit(db, actor, "MembershipGranted", "User", id.ToString(), summary);
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
+        // Yalnızca elle verilen üyeliği bitirir; ödeme sağlayıcısından gelen aboneliğe dokunmaz.
+        admin.MapDelete("/users/{id:guid}/membership", async (Guid id, ClaimsPrincipal actor, CareerDbContext db, CancellationToken ct) =>
+        {
+            var now = DateTime.UtcNow;
+            var subs = await db.Subscriptions.Where(s => s.UserId == id && s.PaymentProvider == ManualMembership.Provider
+                && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled) && s.EndDate > now).ToListAsync(ct);
+            if (subs.Count == 0) return Results.NotFound();
+            foreach (var s in subs)
+            {
+                s.Status = SubscriptionStatus.Expired; s.EndDate = now;
+                db.SubscriptionEvents.Add(new SubscriptionEvent { SubscriptionId = s.Id, EventType = "ManualRevoke", Detail = "Üyelik yönetici tarafından bitirildi.", OccurredAt = now });
+            }
+            AddAudit(db, actor, "MembershipRevoked", "User", id.ToString(), "Elle verilen üyelik bitirildi.");
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         });

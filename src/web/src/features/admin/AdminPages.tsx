@@ -5,12 +5,13 @@ import { Link, NavLink, Navigate, Outlet } from 'react-router-dom'
 import { api, type AccountSummary } from '../../api'
 import { ThemeToggle } from '../../components'
 import { JobSubmissions } from './JobSubmissions'
+import { MembershipControl, type Membership } from './MembershipControl'
 
 type DashboardStats = {
   users: number; activeSubscriptions: number; activePrivateJobs: number; activePublicJobs: number
   enabledSources: number; aiRequestsThisMonth: number; failedPayments: number; uncertainWhatsApp: number
 }
-type AdminUser = { id: string; email: string; emailConfirmed: boolean; locked: boolean; isAdmin?: boolean; activeSubscription: string | null }
+type AdminUser = { id: string; email: string; emailConfirmed: boolean; locked: boolean; isAdmin?: boolean; memberships: Membership[] }
 type AdminPlan = {
   id: string; code: string; name: string; isActive: boolean
   prices: { id: string; period: string; amount: number; currency: string; isActive: boolean }[]
@@ -102,7 +103,7 @@ export function AdminUsersPage() {
       {users.isPending ? <div className="skeleton small" /> : users.isError ? <div className="error-box">{users.error.message}</div> :
         users.data.items.map(u => <div className="history-row" key={u.id}>
           <strong>{u.email} {u.isAdmin && <span className="job-source">Admin</span>}</strong>
-          <span>{u.emailConfirmed ? 'Doğrulandı' : 'Bekliyor'} · {u.activeSubscription || 'Üyelik yok'}</span>
+          <span>{u.emailConfirmed ? 'Doğrulandı' : 'Bekliyor'} · {u.memberships.map(m => `${m.plan}, ${new Date(m.endDate).toLocaleDateString('tr-TR')} tarihine kadar`).join(' · ') || 'Üyelik yok'}</span>
           <div className="inline-actions">
             <button className="button secondary" disabled={toggleAdmin.isPending || !u.emailConfirmed} onClick={() => toggleAdmin.mutate({ id: u.id, isAdmin: !u.isAdmin })}>
               <ShieldCheck size={15} /> {u.isAdmin ? 'Admin al' : 'Admin yap'}
@@ -110,6 +111,7 @@ export function AdminUsersPage() {
             <button className="button secondary" disabled={toggleLock.isPending} onClick={() => toggleLock.mutate({ id: u.id, locked: !u.locked })}>
               <Lock size={15} /> {u.locked ? 'Kilidi kaldır' : 'Kilitle'}
             </button>
+            <MembershipControl userId={u.id} email={u.email} confirmed={u.emailConfirmed} memberships={u.memberships} />
           </div>
         </div>)}
     </div>
