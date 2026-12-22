@@ -21,7 +21,7 @@ public sealed class TurkeyJobProvidersTests
             + Row("MERSİN ÜNİVERSİTESİ", "İPTAL İLANI", "22 Aralık - 29 Aralık")
             + Row("EGE ÜNİVERSİTESİ", "2 MEMUR ALACAK", "1 Aralık - 10 Aralık");
 
-        var batch = KamuIlanProvider.Parse(Source("kamu-ilan", "kamuilan.sbb.gov.tr"), html, Now);
+        var batch = KamuIlanParser.Parse(Source("kamu-ilan", "kamuilan.sbb.gov.tr"), html, Now);
 
         Assert.True(batch.IsFullSnapshot);
         Assert.Equal(2, batch.PublicJobs.Count);

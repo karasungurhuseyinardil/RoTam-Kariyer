@@ -84,7 +84,6 @@ builder.Services.AddHttpClient<HimalayasJobProvider>(c =>
     c.DefaultRequestHeaders.UserAgent.ParseAdd("RoTamKariyerBot/1.0");
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<IJobSourceProvider>(sp => sp.GetRequiredService<HimalayasJobProvider>());
-AddJobProvider<KamuIlanProvider>();
 AddJobProvider<SmartRecruitersJobProvider>();
 AddJobProvider<LeverJobProvider>();
 AddJobProvider<JoobleJobProvider>();
@@ -197,6 +196,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("whatsapp-hook", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("ingest", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("billing", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -271,6 +273,7 @@ app.MapGet("/health/ready", async (CareerDbContext db, CancellationToken ct) =>
     await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503));
 app.MapAuthEndpoints();
 app.MapJobEndpoints();
+app.MapJobIngest();
 app.MapIntelligence();
 app.MapCommunications();
 app.MapBillingAndTracking();

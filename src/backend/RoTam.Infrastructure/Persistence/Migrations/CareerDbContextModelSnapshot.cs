@@ -782,7 +782,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             AllowedHost = "kamuilan.sbb.gov.tr",
                             Code = "kamu-ilan",
                             IsEnabled = true,
-                            Mode = "AuthorizedApi",
+                            Mode = "Manual",
                             Name = "Kamu İlan Portalı",
                             TargetKind = "Public"
                         },

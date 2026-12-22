@@ -36,9 +36,10 @@ internal static class ProviderText
 
 /// <summary>
 /// Cumhurbaşkanlığı Strateji ve Bütçe Başkanlığı Kamu İlan Portalı (https://kamuilan.sbb.gov.tr).
-/// Ana sayfadaki "Tüm ilanlar" listesi tek istekle okunur. Detay bağlantıları oturuma özel olduğu için portal adresi verilir.
+/// Portal, Render sunucusunu reddettiği için ana sayfayı tools/kamu-ilan görevi Türkiye'den indirip /ingest/kamu-ilan ucuna gönderir.
+/// Detay bağlantıları oturuma özel olduğu için portal adresi verilir.
 /// </summary>
-public sealed partial class KamuIlanProvider(HttpClient client) : IJobSourceProvider
+public static partial class KamuIlanParser
 {
     private const string PortalUrl = "https://kamuilan.sbb.gov.tr/";
     private static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
@@ -58,19 +59,7 @@ public sealed partial class KamuIlanProvider(HttpClient client) : IJobSourceProv
     [GeneratedRegex(@"\p{L}+", RegexOptions.None, 1000)]
     private static partial Regex Word();
 
-    public string Code => "kamu-ilan";
-
-    public async Task<SourceBatch> FetchAsync(JobSource source, CancellationToken ct)
-    {
-        if (!JobRules.IsAllowedUrl(PortalUrl, source.AllowedHost))
-            throw new InvalidOperationException("Kamu İlan Portalı adresi izinli alan adıyla eşleşmiyor.");
-        using var response = await client.GetAsync(PortalUrl, ct);
-        response.EnsureSuccessStatusCode();
-        var batch = Parse(source, await response.Content.ReadAsStringAsync(ct), DateTimeOffset.UtcNow);
-        // Sayfa yapısı değişirse sessizce boş dönmek yerine eşitleme başarısız görünsün.
-        if (batch.PublicJobs.Count == 0) throw new InvalidOperationException("Kamu İlan Portalı listesi okunamadı.");
-        return batch;
-    }
+    public const string Code = "kamu-ilan";
 
     public static SourceBatch Parse(JobSource source, string html, DateTimeOffset now)
     {

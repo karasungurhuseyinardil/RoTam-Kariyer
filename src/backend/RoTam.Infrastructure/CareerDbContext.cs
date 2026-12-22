@@ -356,7 +356,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 AllowedHost = "kamuilan.sbb.gov.tr",
                 FeedUrl = (string?)null,
                 TargetKind = JobKind.Public,
-                Mode = JobSourceMode.AuthorizedApi,
+                Mode = JobSourceMode.Manual,
                 IsEnabled = true
             },
             new
