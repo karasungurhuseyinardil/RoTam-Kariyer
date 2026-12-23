@@ -82,7 +82,7 @@ const planMeta: Record<string, { badge: string; summary: string }> = {
     summary: 'İlanları keşfetmek, kaydetmek ve profiliyle eşleştirmek isteyenler için uygun giriş paketi.',
   },
   professional: {
-    badge: 'En çok tercih edilen',
+    badge: 'Önerilen',
     summary: 'KPSS uygunluk analizi, ilan bildirimleri ve başvuru takibiyle aktif iş arayanlar için.',
   },
   premium: {
