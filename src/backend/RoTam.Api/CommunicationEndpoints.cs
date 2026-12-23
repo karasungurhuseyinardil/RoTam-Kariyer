@@ -13,6 +13,9 @@ public static class CommunicationRules
 {
     public static string HashChallenge(string code) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(code)));
     public static bool InWindow(DateTime received, DateTime now) => WhatsAppProtocol.InWindow(received, now);
+    public static bool IsReady(IWhatsAppSender sender, SecretBox box, IConfiguration config) =>
+        sender.IsConfigured && box.IsConfigured && WhatsAppProtocol.ValidPhone(config["WhatsApp:BusinessNumber"])
+        && config.GetValue("Jobs:Enabled", true);
     public static Task<bool> HasFeature(CareerDbContext db, Guid user, string feature, DateTime now, CancellationToken ct) =>
         db.Subscriptions.AnyAsync(s => s.UserId == user && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled)
             && s.StartDate <= now && s.EndDate > now && db.Features.Any(f => f.PlanId == s.PlanId && f.Feature == feature), ct);
@@ -29,8 +32,7 @@ public static class CommunicationEndpoints
         {
             var account = await db.WhatsAppAccounts.AsNoTracking().SingleOrDefaultAsync(a => a.UserId == user.UserId(), ct);
             var number = config["WhatsApp:BusinessNumber"];
-            return Results.Ok(new { configured = sender.IsConfigured && box.IsConfigured && WhatsAppProtocol.ValidPhone(number)
-                && config.GetValue("Jobs:Enabled", true),
+            return Results.Ok(new { configured = CommunicationRules.IsReady(sender, box, config),
                 businessNumber = WhatsAppProtocol.ValidPhone(number) ? number : null, linked = account?.VerifiedAt != null,
                 pending = account?.ChallengeExpiresAt > DateTime.UtcNow });
         });

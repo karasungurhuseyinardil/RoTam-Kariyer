@@ -26,7 +26,7 @@ public sealed class FeatureHandler(CareerDbContext db)
     {
         if (!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)) return;
         var now = DateTime.UtcNow;
-        var allowed = await db.Subscriptions.AnyAsync(s => s.UserId == id
+        var allowed = context.User.IsInRole("Admin") || await db.Subscriptions.AnyAsync(s => s.UserId == id
             && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled)
             && s.StartDate <= now && now < s.EndDate
             && db.Features.Any(f => f.PlanId == s.PlanId && f.Feature == requirement.Feature));

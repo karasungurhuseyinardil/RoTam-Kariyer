@@ -105,6 +105,7 @@ builder.Services.AddSingleton<SecretBox>();
 builder.Services.AddScoped<CvStorage>();
 builder.Services.AddScoped<ICvScanner, ClamAvScanner>();
 builder.Services.AddScoped<AiGateway>();
+builder.Services.AddScoped<FeatureStatus>();
 builder.Services.AddScoped<MatchService>();
 builder.Services.AddHttpClient<MetaWhatsAppSender>(client =>
 {
@@ -289,7 +290,7 @@ app.MapBillingAndTracking();
 app.MapCareerIntelligenceAndKvkk();
 app.MapAdminPanel();
 var api = app.MapGroup("/api/v1");
-api.MapGet("/plans", async (CareerDbContext db, Microsoft.Extensions.Caching.Distributed.IDistributedCache cache, CancellationToken ct) =>
+api.MapGet("/plans", async (CareerDbContext db, Microsoft.Extensions.Caching.Distributed.IDistributedCache cache, FeatureStatus status, CancellationToken ct) =>
 {
     var cached = await cache.GetStringAsync("public:plans", ct);
     if (!string.IsNullOrEmpty(cached)) return Results.Content(cached, "application/json");
@@ -298,7 +299,12 @@ api.MapGet("/plans", async (CareerDbContext db, Microsoft.Extensions.Caching.Dis
         p.Id, p.Code, p.Name, Prices = p.Prices.Where(x => x.IsActive).Select(x => new { x.Id, x.Period, x.Amount, x.Currency }),
         Features = p.Features.Select(x => new { x.Feature, x.MonthlyQuota })
     }).ToListAsync(ct);
-    var json = System.Text.Json.JsonSerializer.Serialize(plans, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+    var result = plans.Select(p => new
+    {
+        p.Id, p.Code, p.Name, p.Prices,
+        Features = p.Features.Select(x => new { x.Feature, x.MonthlyQuota, Available = status.IsAvailable(x.Feature) })
+    });
+    var json = System.Text.Json.JsonSerializer.Serialize(result, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
     await cache.SetStringAsync("public:plans", json, new Microsoft.Extensions.Caching.Distributed.DistributedCacheEntryOptions
     {
         AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5)

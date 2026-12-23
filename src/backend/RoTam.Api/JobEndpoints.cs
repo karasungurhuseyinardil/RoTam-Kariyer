@@ -170,6 +170,9 @@ public static class JobEndpoints
         });
         admin.MapPatch("/sources/{id:guid}/enabled", async (Guid id, bool enabled, CareerDbContext db, CancellationToken ct) =>
         {
+            var code = await db.JobSources.Where(s => s.Id == id).Select(s => s.Code).SingleOrDefaultAsync(ct);
+            if (enabled && code is not null && JobRules.NeedsPartnerAccess(code))
+                return Invalid("Bu kaynak resmî iş ortağı API erişimi olmadan açılamaz.");
             var changed = await db.JobSources.Where(s => s.Id == id).ExecuteUpdateAsync(s => s.SetProperty(x => x.IsEnabled, enabled), ct);
             return changed == 0 ? Results.NotFound() : Results.NoContent();
         });

@@ -50,7 +50,7 @@ export async function api<T>(path: string, options: RequestInit = {}, retry = tr
 export type Plan = {
   id: string; code: string; name: string
   prices: { id: string; period: string; amount: number; currency: string }[]
-  features: { feature: string; monthlyQuota: number | null }[]
+  features: { feature: string; monthlyQuota: number | null; available?: boolean }[]
 }
 export type AccountSummary = {
   userId: string; email: string; emailConfirmed: boolean; roles: string[]

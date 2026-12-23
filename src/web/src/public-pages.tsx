@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, Compass, GraduationCap, Layers3, Sparkles, Target } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, Clock, Compass, GraduationCap, Layers3, Sparkles, Target } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, type Plan } from './api'
 import { HeroArtwork, SlowLoadingNotice } from './components'
@@ -10,7 +10,7 @@ import { DEMO_PLANS } from './demoData'
 const features = [
   { icon: BriefcaseBusiness, name: 'İlanlar tek listede', text: 'Özel sektör fırsatlarını ve kamu duyurularını kaynakları ve son kontrol tarihleriyle incele.', color: 'blue' },
   { icon: GraduationCap, name: 'KPSS koşul kontrolü', text: 'Puan türün, öğrenim düzeyin ve nitelik kodlarınla hangi kadrolara başvurabileceğini kılavuz karmaşası olmadan gör.', color: 'teal' },
-  { icon: Sparkles, name: 'RoTam AI desteği', text: 'CV veya profilindeki eksikleri fark et, ilanlara neden uyduğunu gör ve başvurularını düzenli takip et.', color: 'purple' },
+  { icon: Sparkles, name: 'Profiline göre eşleşme', text: 'İlanlara neden uyduğunu ve eksik kalan koşulları gör, başvurularını düzenli takip et.', color: 'purple' },
 ]
 export function Home() {
   const { state } = useAuth()
@@ -43,7 +43,7 @@ export function Home() {
     <section className="steps-section" id="nasil-calisir"><div className="container">
       <div className="kicker">ADIM ADIM</div><h2>Nasıl kullanılır?</h2>
       <div className="steps-grid">{[
-        ['1. Adım', 'Hesabını aç ve doğrula', 'E-postanı doğruladıktan sonra profilini ister elle ister CV yükleyerek oluştur.'],
+        ['1. Adım', 'Hesabını aç ve doğrula', 'E-postanı doğruladıktan sonra kariyer profilini oluştur.'],
         ['2. Adım', 'İlan ve KPSS koşullarını gör', 'Güncel ilanları filtrele, puan ve nitelik kodlarına göre ön değerlendirme al.'],
         ['3. Adım', 'Başvurularını takip et', 'Kaydettiğin ilanları, mülakat notlarını ve eksik beceri önerilerini tek yerden izle.'],
       ].map(([n, title, text]) => <div className="step" key={n}><span>{n}</span><h3>{title}</h3><p>{text}</p></div>)}</div>
@@ -79,15 +79,15 @@ const featureNames: Record<string, string> = {
 const planMeta: Record<string, { badge: string; summary: string }> = {
   starter: {
     badge: 'Temel keşif',
-    summary: 'İlanları keşfetmek, kaydetmek ve temel CV/eşleşme analizi almak isteyenler için uygun giriş paketi.',
+    summary: 'İlanları keşfetmek, kaydetmek ve profiliyle eşleştirmek isteyenler için uygun giriş paketi.',
   },
   professional: {
     badge: 'En çok tercih edilen',
-    summary: 'KPSS uygunluk, RoTam AI sohbet, WhatsApp asistanı ve başvuru takibiyle aktif iş arayanlar için tam destek.',
+    summary: 'KPSS uygunluk analizi, ilan bildirimleri ve başvuru takibiyle aktif iş arayanlar için.',
   },
   premium: {
     badge: 'Tam kariyer koçluğu',
-    summary: 'Yüksek AI kotası, mülakat simülasyonu, gelişmiş filtreler ve detaylı kariyer raporuyla maksimum hazırlık.',
+    summary: 'Gelişmiş filtreler ve en yüksek aylık eşleştirme kotasıyla en geniş paket.',
   },
 }
 const periodLabels: Record<string, string> = {
@@ -150,9 +150,11 @@ export function Pricing() {
               </button>
             </div>
           </div> : <span>Fiyat henüz tanımlanmadı</span>}</div>
-          <ul>{plan.features.map(f => <li key={f.feature}><Check size={16} />
-            <span>{featureNames[f.feature] || f.feature}{f.monthlyQuota !== null ? ` (${f.monthlyQuota}/ay)` : ''}</span>
-          </li>)}</ul>
+          <ul>{[...plan.features].sort((a, b) => Number(a.available === false) - Number(b.available === false)).map(f => f.available === false ?
+            <li key={f.feature}><Clock size={16} /><span>{featureNames[f.feature] || f.feature} <strong>· Yakında</strong></span></li> :
+            <li key={f.feature}><Check size={16} />
+              <span>{featureNames[f.feature] || f.feature}{f.monthlyQuota !== null ? ` (${f.monthlyQuota}/ay)` : ''}</span></li>)}</ul>
+          {plan.features.some(f => f.available === false) && <p className="muted" style={{ fontSize: 13 }}>"Yakında" yazan özellikler henüz kullanılamaz.</p>}
           <Link className="button secondary" to="/panel/abonelik">Abonelik alanına git <ArrowRight size={16} /></Link>
         </article>
       })}</div>}

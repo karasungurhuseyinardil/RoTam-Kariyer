@@ -54,7 +54,7 @@ public static class AdminEndpoints
             });
         });
 
-        admin.MapGet("/users", async (CareerDbContext db, UserManager<AppUser> users, string? q, int? page, CancellationToken ct) =>
+        admin.MapGet("/users", async (CareerDbContext db, UserManager<AppUser> users, ClaimsPrincipal actor, string? q, int? page, CancellationToken ct) =>
         {
             var p = Math.Max(1, page ?? 1);
             var query = db.Users.AsNoTracking();
@@ -76,6 +76,7 @@ public static class AdminEndpoints
             var rows = raw.Select(u => new
             {
                 u.Id, u.Email, u.EmailConfirmed,
+                isSelf = u.Id == actor.UserId(),
                 locked = u.LockoutEnd != null && u.LockoutEnd > DateTimeOffset.UtcNow,
                 isAdmin = adminIds.Contains(u.Id),
                 memberships = activeSubs.Where(s => s.UserId == u.Id).Select(s => new { s.plan, s.EndDate, s.isManual })
@@ -155,7 +156,7 @@ public static class AdminEndpoints
             if (input.Locked)
                 await db.RefreshSessions.Where(s => s.UserId == id && s.RevokedAt == null)
                     .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, DateTime.UtcNow), ct);
-            AddAudit(db, actor, input.Locked ? "UserLocked" : "UserUnlocked", "User", id.ToString(), $"Kullanıcı kilidi {(input.Locked ? "açıldı" : "kaldırıldı")}.");
+            AddAudit(db, actor, input.Locked ? "UserLocked" : "UserUnlocked", "User", id.ToString(), $"Kullanıcı kilidi {(input.Locked ? "kondu" : "kaldırıldı")}.");
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         });

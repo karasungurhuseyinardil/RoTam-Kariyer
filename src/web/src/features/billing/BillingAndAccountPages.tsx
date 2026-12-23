@@ -7,7 +7,7 @@ import { useAuth, useMembership } from '../../auth'
 import { SlowLoadingNotice } from '../../components'
 import { DEMO_FEATURES } from '../../demoData'
 
-type FeatureItem = { code: string; name: string; category: string; description: string }
+type FeatureItem = { code: string; name: string; category: string; description: string; available?: boolean }
 type BillingData = {
   payments: { id: string; planName: string; period: string; provider: string; amount: number; currency: string; status: string; failureReason: string | null; createdAt: string }[]
   events: { id: string; eventType: string; detail: string; occurredAt: string }[]
@@ -77,7 +77,7 @@ export function FeaturesPage() {
         const Icon = visual.icon
         return <article className="feature-card" key={f.code}>
           <span className={'feature-icon ' + visual.tone}><Icon size={22} /></span>
-          <small className="muted" style={{ display: 'block', marginTop: 12 }}>{f.category}</small>
+          <small className="muted" style={{ display: 'block', marginTop: 12 }}>{f.category}{f.available === false && <strong> · Yakında</strong>}</small>
           <h3>{visual.label || f.name}</h3>
           <p>{visual.summary || f.description}</p>
         </article>

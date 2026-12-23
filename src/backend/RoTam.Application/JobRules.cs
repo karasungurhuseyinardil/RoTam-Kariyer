@@ -17,6 +17,16 @@ public static class JobRules
         && uri.IsDefaultPort && string.IsNullOrEmpty(uri.UserInfo)
         && string.Equals(uri.IdnHost, allowedHost, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Resmî iş ortağı erişimi onaylanmadan veri getiremeyen kaynaklar; yönetim panelinden açılamaz.</summary>
+    public static bool NeedsPartnerAccess(string sourceCode) => sourceCode is "linkedin" or "kariyer-net" or "iskur";
+
+    /// <summary>Kaynağın boş bıraktığı parçaları atar: "İstanbul, , Türkiye" yerine "İstanbul, Türkiye".</summary>
+    public static string CleanLocation(string value)
+    {
+        var parts = value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 0 ? "Türkiye" : string.Join(", ", parts);
+    }
+
     public static bool IsOpen(DateTime start, DateTime end, DateTime now) => start <= now && now < end;
 
     public static EligibilityResult Evaluate(KpssProfile profile, PublicJobAnnouncement job, DateTime now)

@@ -50,7 +50,7 @@ public static class BillingAndTrackingEndpoints
     {
         var api = app.MapGroup("/api/v1");
 
-        api.MapGet("/features", () => Results.Ok(new[]
+        api.MapGet("/features", (FeatureStatus status) => Results.Ok(new[]
         {
             new { code = "profile", name = "Kariyer profili", category = "Temel", description = "Kariyer profili oluşturma ve kaydetme" },
             new { code = "career_matching", name = "AI iş eşleştirme", category = "AI", description = "Hibrit beceri, deneyim ve anlamsal iş eşleştirme" },
@@ -64,7 +64,7 @@ public static class BillingAndTrackingEndpoints
             new { code = "interview", name = "Mülakat simülasyonu", category = "Premium AI", description = "Pozisyona özel mülakat soruları ve geri bildirim" },
             new { code = "advanced_filters", name = "Gelişmiş ilan filtreleme", category = "Keşif", description = "Çalışma modeli, maaş aralığı ve beceri bazlı gelişmiş arama" },
             new { code = "career_report", name = "Detaylı kariyer raporu", category = "Premium AI", description = "Profil, piyasa ve KPSS özet kariyer değerlendirme raporu" }
-        }));
+        }.Select(f => new { f.code, f.name, f.category, f.description, available = status.IsAvailable(f.code) })));
 
         var me = api.MapGroup("/me").RequireAuthorization();
 

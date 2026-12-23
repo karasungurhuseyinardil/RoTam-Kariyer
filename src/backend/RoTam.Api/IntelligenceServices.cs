@@ -25,6 +25,9 @@ public sealed class AiGateway(CareerDbContext db, IAiProvider provider, IConfigu
             where s.UserId == user && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled)
                 && s.StartDate <= now && s.EndDate > now && f.Feature == feature
             select f.MonthlyQuota).ToListAsync(ct);
+        // Yöneticiler paketsiz de kullanabilir; genel aylık üst sınır onlar için de geçerlidir.
+        if (limits.Count == 0 && await db.UserRoles.AnyAsync(r => r.UserId == user
+            && db.Roles.Any(x => x.Id == r.RoleId && x.Name == "Admin"), ct)) limits.Add(null);
         if (limits.Count == 0) throw new AiServiceException(403, "Aktif üyelik bu özelliğe izin vermiyor.");
         var configuredCap = config.GetValue("Ai:MonthlyRequestLimit", 200);
         var overrideEntry = await db.SystemConfigs.AsNoTracking().SingleOrDefaultAsync(c => c.Key == "Ai:MonthlyRequestLimit", ct);

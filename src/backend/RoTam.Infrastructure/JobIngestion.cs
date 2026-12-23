@@ -41,7 +41,7 @@ public sealed class JobIngestion(CareerDbContext db)
         var job = await db.Jobs.SingleOrDefaultAsync(x => x.SourceId == source.Id && x.ExternalId == input.ExternalId, ct);
         if (job is null) { job = new JobListing { SourceId = source.Id, ExternalId = input.ExternalId }; db.Jobs.Add(job); }
         job.Title = input.Title; job.Company = input.Company; job.Description = input.Description;
-        job.Location = input.Location; job.SalaryRange = input.SalaryRange; job.EmploymentType = input.EmploymentType;
+        job.Location = ProviderText.Cut(JobRules.CleanLocation(input.Location), 250); job.SalaryRange = input.SalaryRange; job.EmploymentType = input.EmploymentType;
         job.WorkModel = input.WorkModel; job.ExperienceLevel = input.ExperienceLevel;
         job.MinimumExperienceMonths = input.MinimumExperienceMonths; job.Sector = input.Sector;
         job.MinimumSalary = input.MinimumSalary; job.MaximumSalary = input.MaximumSalary;

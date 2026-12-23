@@ -11,7 +11,7 @@ type DashboardStats = {
   users: number; activeSubscriptions: number; activePrivateJobs: number; activePublicJobs: number
   enabledSources: number; aiRequestsThisMonth: number; failedPayments: number; uncertainWhatsApp: number
 }
-type AdminUser = { id: string; email: string; emailConfirmed: boolean; locked: boolean; isAdmin?: boolean; memberships: Membership[] }
+type AdminUser = { id: string; email: string; emailConfirmed: boolean; locked: boolean; isSelf?: boolean; isAdmin?: boolean; memberships: Membership[] }
 type AdminPlan = {
   id: string; code: string; name: string; isActive: boolean
   prices: { id: string; period: string; amount: number; currency: string; isActive: boolean }[]
@@ -20,6 +20,9 @@ type AdminPlan = {
 type JobSource = { id: string; code: string; name: string; allowedHost: string; feedUrl: string | null; targetKind: string; mode: string; isEnabled: boolean; lastSyncAt: string | null; lastSyncStatus: string | null }
 type MatchingConfig = { version: number; skills: number; experience: number; description: number; location: number; sector: number; expectations: number }
 type AiConfig = { providerId: string; providerName: string; configured: boolean; model: string | null; embeddingModel: string | null; monthlyRequestLimit: number }
+
+/** Resmî iş ortağı erişimi olmadan veri getiremez; API de açılmasını reddeder. */
+const partnerSources = ['linkedin', 'kariyer-net', 'iskur']
 
 export function AdminGuard() {
   const account = useQuery({ queryKey: ['me', 'account'], queryFn: () => api<AccountSummary>('/me/account'), retry: false })
@@ -105,12 +108,12 @@ export function AdminUsersPage() {
           <strong>{u.email} {u.isAdmin && <span className="job-source">Admin</span>}</strong>
           <span>{u.emailConfirmed ? 'Doğrulandı' : 'Bekliyor'} · {u.memberships.map(m => `${m.plan}, ${new Date(m.endDate).toLocaleDateString('tr-TR')} tarihine kadar`).join(' · ') || 'Üyelik yok'}</span>
           <div className="inline-actions">
-            <button className="button secondary" disabled={toggleAdmin.isPending || !u.emailConfirmed} onClick={() => toggleAdmin.mutate({ id: u.id, isAdmin: !u.isAdmin })}>
+            {!u.isSelf && <><button className="button secondary" disabled={toggleAdmin.isPending || !u.emailConfirmed} onClick={() => toggleAdmin.mutate({ id: u.id, isAdmin: !u.isAdmin })}>
               <ShieldCheck size={15} /> {u.isAdmin ? 'Admin al' : 'Admin yap'}
             </button>
             <button className="button secondary" disabled={toggleLock.isPending} onClick={() => toggleLock.mutate({ id: u.id, locked: !u.locked })}>
               <Lock size={15} /> {u.locked ? 'Kilidi kaldır' : 'Kilitle'}
-            </button>
+            </button></>}
             <MembershipControl userId={u.id} email={u.email} confirmed={u.emailConfirmed} memberships={u.memberships} />
           </div>
         </div>)}
@@ -294,8 +297,9 @@ export function AdminJobsPage() {
           <strong>{s.name} ({s.code})</strong>
           <span>{s.allowedHost} · {s.targetKind} · {s.mode} · {s.lastSyncStatus || 'Beklemede'}</span>
           <div className="inline-actions">
+            {partnerSources.includes(s.code) && !s.isEnabled ? <span className="muted">Resmî API izni gerekli</span> : <>
             <button className="button secondary" onClick={() => toggleSource.mutate({ id: s.id, enabled: !s.isEnabled })}>{s.isEnabled ? 'Kapat' : 'Aç'}</button>
-            {s.mode === 'AuthorizedApi' && <button className="button secondary" onClick={() => syncSource.mutate(s.id)}><RefreshCw size={15} /> Eşitle</button>}
+            {s.mode === 'AuthorizedApi' && <button className="button secondary" onClick={() => syncSource.mutate(s.id)}><RefreshCw size={15} /> Eşitle</button>}</>}
           </div>
         </div>)}
         <div className="form-grid">
