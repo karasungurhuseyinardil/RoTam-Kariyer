@@ -376,7 +376,7 @@ h2 { font-size: clamp(23px, 2.3vw, 32px); line-height: 1.2; letter-spacing: -0.0
 .price-card h2 { font-size: 24px; margin: 6px 0 4px; }
 .price-line { color: var(--muted); font-size: 14px; width: 100%; margin-top: 6px; }
 .price-line strong { color: var(--navy); font-size: 26px; }
-.price-card ul { list-style: none; padding: 0; margin: 16px 0 20px; display: grid; gap: 9px; flex: 1; }
+.price-card ul { list-style: none; padding: 0; margin: 16px 0 20px; display: grid; align-content: start; gap: 9px; flex: 1; }
 .price-card li { display: flex; gap: 8px; align-items: flex-start; color: var(--text-secondary); font-size: 14px; }
 .price-card li svg { color: var(--teal-text); flex: none; margin-top: 2px; }
 
