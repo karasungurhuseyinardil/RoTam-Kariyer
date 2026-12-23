@@ -1,0 +1,42 @@
+[
+  {
+    "enabled": true,
+    "type": "workable",
+    "sourceCode": "workable-tr",
+    "sourceName": "Şirket kariyer sayfaları (Workable)",
+    "allowedHost": "apply.workable.com",
+    "companySlug": "vertigogames"
+  },
+  {
+    "enabled": true,
+    "type": "lever",
+    "sourceCode": "lever-tr",
+    "sourceName": "Trendyol (Lever)",
+    "allowedHost": "jobs.lever.co",
+    "companySlug": "trendyol"
+  },
+  {
+    "enabled": true,
+    "type": "lever",
+    "sourceCode": "lever-tr",
+    "sourceName": "Midas (Lever)",
+    "allowedHost": "jobs.lever.co",
+    "companySlug": "getmidas"
+  },
+  {
+    "enabled": false,
+    "type": "jsonld",
+    "sourceCode": "ornek-kariyer-jsonld",
+    "sourceName": "Şirket Kariyer Sayfası (Örnek JSON-LD)",
+    "allowedHost": "kariyer.ornek-sirket.com.tr",
+    "url": "https://kariyer.ornek-sirket.com.tr/acik-pozisyonlar"
+  },
+  {
+    "enabled": false,
+    "type": "rss",
+    "sourceCode": "ornek-kariyer-rss",
+    "sourceName": "Şirket Kariyer RSS (Örnek)",
+    "allowedHost": "kariyer.ornek-sirket.com.tr",
+    "url": "https://kariyer.ornek-sirket.com.tr/jobs.rss"
+  }
+]

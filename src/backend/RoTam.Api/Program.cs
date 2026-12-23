@@ -88,6 +88,7 @@ AddJobProvider<SmartRecruitersJobProvider>();
 AddJobProvider<LeverJobProvider>();
 AddJobProvider<GreenhouseJobProvider>();
 AddJobProvider<AshbyJobProvider>();
+AddJobProvider<WorkableJobProvider>();
 AddJobProvider<JoobleJobProvider>();
 builder.Services.AddHttpClient("keep-alive", c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddHostedService<KeepAliveService>();

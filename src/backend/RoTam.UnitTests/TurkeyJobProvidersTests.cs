@@ -147,4 +147,50 @@ public sealed class TurkeyJobProvidersTests
         var job = Assert.Single(AshbyJobProvider.Parse(Source("ashby-tr", "jobs.ashbyhq.com"), "Voodoo", doc.RootElement, Now));
         Assert.Equal(("a", "Istanbul", "Hibrit"), (job.ExternalId, job.Location, job.WorkModel));
     }
+
+    [Fact]
+    public void WorkableKeepsTurkeyJobsAndMapsLocationsAndRemote()
+    {
+        using var doc = JsonDocument.Parse("""
+            {"name":"Vertigo Games","jobs":[
+              {"title":"Unity Developer","shortcode":"2B5F012F37","employment_type":"Full-time","telecommuting":false,"url":"https://apply.workable.com/j/2B5F012F37","published_on":"2026-12-01","description":"<p>Oyun ekibi</p>","locations":[{"country":"Turkey","countryCode":"TR","city":"Istanbul","region":"İstanbul"}]},
+              {"title":"Remote QA","shortcode":"REM1","employment_type":"Part-time","telecommuting":true,"url":"https://apply.workable.com/j/REM1","country":"Germany","city":"Berlin","locations":[{"country":"Germany","countryCode":"DE","city":"Berlin"}]},
+              {"title":"Sahte","shortcode":"BAD1","url":"https://evil.example/j/BAD1","locations":[{"country":"Turkey","countryCode":"TR"}]}]}
+            """);
+        var job = Assert.Single(WorkableJobProvider.Parse(Source("workable-tr", "apply.workable.com"), "Vertigo", doc.RootElement, Now));
+        Assert.Equal(("2B5F012F37", "Vertigo Games", "Tam zamanlı", "Belirtilmedi", true),
+            (job.ExternalId, job.Company, job.EmploymentType, job.WorkModel, job.InTurkey));
+        Assert.Equal("Istanbul, İstanbul, Turkey", job.Location);
+        Assert.Equal("Oyun ekibi", job.Description);
+    }
+
+    private sealed class MultiResponseHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(responder(request));
+    }
+
+    private sealed class MapConfig(IReadOnlyDictionary<string, string?> values) : Microsoft.Extensions.Configuration.IConfiguration
+    {
+        public string? this[string key] { get => values.TryGetValue(key, out var v) ? v : null; set { } }
+        public IEnumerable<Microsoft.Extensions.Configuration.IConfigurationSection> GetChildren() => [];
+        public Microsoft.Extensions.Primitives.IChangeToken GetReloadToken() => throw new NotImplementedException();
+        public Microsoft.Extensions.Configuration.IConfigurationSection GetSection(string key) => throw new NotImplementedException();
+    }
+
+    [Fact]
+    public async Task LeverSkipsFailingCompanyAndMarksPartialSnapshot()
+    {
+        using var client = new HttpClient(new MultiResponseHandler(req =>
+            req.RequestUri!.AbsoluteUri.Contains("broken")
+                ? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+                : new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""[{"id":"1","text":"Backend","country":"TR","hostedUrl":"https://jobs.lever.co/good/1","descriptionPlain":"API","categories":{"location":"Istanbul"}}]""")
+                }));
+        var config = new MapConfig(new Dictionary<string, string?> { ["Providers:Lever:Companies"] = "broken=Broken;good=Good" });
+        var batch = await new LeverJobProvider(client, config).FetchAsync(Source("lever-tr", "jobs.lever.co"), CancellationToken.None);
+        Assert.False(batch.IsFullSnapshot);
+        Assert.Equal("Good", Assert.Single(batch.Jobs).Company);
+    }
 }

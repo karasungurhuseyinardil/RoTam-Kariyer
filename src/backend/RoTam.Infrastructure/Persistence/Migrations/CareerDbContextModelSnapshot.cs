@@ -852,6 +852,16 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             Mode = "Manual",
                             Name = "İşverenden doğrudan",
                             TargetKind = "Private"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000016"),
+                            AllowedHost = "apply.workable.com",
+                            Code = "workable-tr",
+                            IsEnabled = true,
+                            Mode = "AuthorizedApi",
+                            Name = "Şirket kariyer sayfaları (Workable)",
+                            TargetKind = "Private"
                         });
                 });
 

@@ -439,6 +439,17 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.Manual,
                 IsEnabled = true
+            },
+            new
+            {
+                Id = Guid.Parse("20000000-0000-0000-0000-000000000016"),
+                Code = "workable-tr",
+                Name = "Şirket kariyer sayfaları (Workable)",
+                AllowedHost = "apply.workable.com",
+                FeedUrl = (string?)null,
+                TargetKind = JobKind.Private,
+                Mode = JobSourceMode.AuthorizedApi,
+                IsEnabled = true
             });
     }
 }

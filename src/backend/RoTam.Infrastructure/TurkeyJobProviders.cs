@@ -121,7 +121,7 @@ public static partial class KamuIlanParser
 public sealed class SmartRecruitersJobProvider(HttpClient client, IConfiguration config) : IJobSourceProvider
 {
     private const string DefaultCompanies = "AccorHotel=Accor Otelleri;BoschGroup=Bosch;DeliveryHero=Delivery Hero;Securitas=Securitas;"
-        + "AveryDennison=Avery Dennison;HMGroup=H&M;Kronospan=Kronospan;AbbVie=AbbVie;NielsenIQ=NielsenIQ;Eurofins=Eurofins;SGS=SGS";
+        + "AveryDennison=Avery Dennison;HMGroup=H&M;Kronospan=Kronospan;AbbVie=AbbVie;NielsenIQ=NielsenIQ;Eurofins=Eurofins;SGS=SGS;Veolia=Veolia";
     private const string Api = "https://api.smartrecruiters.com/v1/companies/";
 
     public string Code => "smartrecruiters-tr";
@@ -129,22 +129,26 @@ public sealed class SmartRecruitersJobProvider(HttpClient client, IConfiguration
     public async Task<SourceBatch> FetchAsync(JobSource source, CancellationToken ct)
     {
         var jobs = new List<JobInput>();
+        var complete = true;
         foreach (var (company, name) in ProviderText.Companies(config["Providers:SmartRecruiters:Companies"], DefaultCompanies))
         {
             var ids = new List<string>();
+            var companyOk = true;
             for (var offset = 0; offset < 500; offset += 100)
             {
                 using var response = await client.GetAsync($"{Api}{company}/postings?country=tr&limit=100&offset={offset}", ct);
-                response.EnsureSuccessStatusCode();
+                if (!response.IsSuccessStatusCode) { complete = false; companyOk = false; break; }
                 using var doc = await ProviderText.ReadJson(response, ct);
-                var page = doc.RootElement.GetProperty("content").EnumerateArray().Select(x => ProviderText.Get(x, "id")).OfType<string>().ToList();
+                if (!doc.RootElement.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array) break;
+                var page = content.EnumerateArray().Select(x => ProviderText.Get(x, "id")).OfType<string>().ToList();
                 ids.AddRange(page);
                 if (page.Count < 100) break;
             }
+            if (!companyOk) continue;
             foreach (var chunk in ids.Distinct().Chunk(4))
                 jobs.AddRange((await Task.WhenAll(chunk.Select(id => Detail(source, company, name, id, ct)))).OfType<JobInput>());
         }
-        return new SourceBatch(jobs, [], true);
+        return new SourceBatch(jobs, [], complete);
     }
 
     private async Task<JobInput?> Detail(JobSource source, string company, string name, string id, CancellationToken ct)
@@ -192,14 +196,15 @@ public sealed class LeverJobProvider(HttpClient client, IConfiguration config) :
     public async Task<SourceBatch> FetchAsync(JobSource source, CancellationToken ct)
     {
         var jobs = new List<JobInput>();
+        var complete = true;
         foreach (var (company, name) in ProviderText.Companies(config["Providers:Lever:Companies"], DefaultCompanies))
         {
             using var response = await client.GetAsync($"https://api.lever.co/v0/postings/{company}?mode=json", ct);
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode) { complete = false; continue; }
             using var doc = await ProviderText.ReadJson(response, ct);
             jobs.AddRange(Parse(source, name, doc.RootElement, DateTimeOffset.UtcNow));
         }
-        return new SourceBatch(jobs, [], true);
+        return new SourceBatch(jobs, [], complete);
     }
 
     public static IEnumerable<JobInput> Parse(JobSource source, string companyName, JsonElement root, DateTimeOffset now)
@@ -244,17 +249,18 @@ public sealed class GreenhouseJobProvider(HttpClient client, IConfiguration conf
     public async Task<SourceBatch> FetchAsync(JobSource source, CancellationToken ct)
     {
         var jobs = new List<JobInput>();
+        var complete = true;
         foreach (var (company, name) in ProviderText.Companies(config["Providers:Greenhouse:Companies"], DefaultCompanies))
         {
             // Açıklamalı tam liste büyük şirketlerde 8 MB'ı aşıyor; önce kısa liste, sonra yalnızca Türkiye ilanları okunur.
             var board = $"https://boards-api.greenhouse.io/v1/boards/{company}/jobs";
             using var response = await client.GetAsync(board, ct);
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode) { complete = false; continue; }
             using var doc = await ProviderText.ReadJson(response, ct);
             foreach (var chunk in TurkeyIds(doc.RootElement).Chunk(4))
                 jobs.AddRange((await Task.WhenAll(chunk.Select(id => Detail(source, company, name, $"{board}/{id}", ct)))).OfType<JobInput>());
         }
-        return new SourceBatch(jobs, [], true);
+        return new SourceBatch(jobs, [], complete);
     }
 
     private async Task<JobInput?> Detail(JobSource source, string company, string name, string url, CancellationToken ct)
@@ -300,14 +306,15 @@ public sealed class AshbyJobProvider(HttpClient client, IConfiguration config) :
     public async Task<SourceBatch> FetchAsync(JobSource source, CancellationToken ct)
     {
         var jobs = new List<JobInput>();
+        var complete = true;
         foreach (var (company, name) in ProviderText.Companies(config["Providers:Ashby:Companies"], DefaultCompanies))
         {
             using var response = await client.GetAsync($"https://api.ashbyhq.com/posting-api/job-board/{company}", ct);
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode) { complete = false; continue; }
             using var doc = await ProviderText.ReadJson(response, ct);
             jobs.AddRange(Parse(source, name, doc.RootElement, DateTimeOffset.UtcNow));
         }
-        return new SourceBatch(jobs, [], true);
+        return new SourceBatch(jobs, [], complete);
     }
 
     public static IEnumerable<JobInput> Parse(JobSource source, string companyName, JsonElement root, DateTimeOffset now)
@@ -394,5 +401,95 @@ public sealed class JoobleJobProvider(HttpClient client, IConfiguration config) 
                 published, now.AddDays(14), now, true, Category: category, InTurkey: true));
         }
         return jobs;
+    }
+}
+
+/// <summary>
+/// Workable herkese açık Widget API'si. Şirket listesi Providers:Workable:Companies ile değiştirilebilir ("kimlik=Görünen Ad;...").
+/// </summary>
+public sealed class WorkableJobProvider(HttpClient client, IConfiguration config) : IJobSourceProvider
+{
+    private const string DefaultCompanies = "vertigogames=Vertigo Games;wingie-enuygun-group=Wingie Enuygun;enuygun=Enuygun;"
+        + "papara=Papara;getir=Getir;hepsiburada=Hepsiburada;peak=Peak;iyzico=iyzico";
+
+    public string Code => "workable-tr";
+
+    public async Task<SourceBatch> FetchAsync(JobSource source, CancellationToken ct)
+    {
+        var jobs = new List<JobInput>();
+        var complete = true;
+        foreach (var (company, name) in ProviderText.Companies(config["Providers:Workable:Companies"], DefaultCompanies))
+        {
+            using var response = await client.GetAsync($"https://apply.workable.com/api/v1/widget/accounts/{company}?details=true", ct);
+            if (!response.IsSuccessStatusCode) { complete = false; continue; }
+            using var doc = await ProviderText.ReadJson(response, ct);
+            jobs.AddRange(Parse(source, name, doc.RootElement, DateTimeOffset.UtcNow));
+        }
+        return new SourceBatch(jobs, [], complete);
+    }
+
+    public static IEnumerable<JobInput> Parse(JobSource source, string companyName, JsonElement root, DateTimeOffset now)
+    {
+        var jobs = new List<JobInput>();
+        if (ProviderText.Child(root, "jobs") is not { ValueKind: JsonValueKind.Array } items) return jobs;
+        var resolvedName = ProviderText.Get(root, "name") ?? companyName;
+        foreach (var item in items.EnumerateArray())
+        {
+            var title = ProviderText.Get(item, "title");
+            var url = ProviderText.Get(item, "url") ?? ProviderText.Get(item, "application_url");
+            if (title is null || !JobRules.IsAllowedUrl(url, source.AllowedHost)) continue;
+
+            var place = ResolveTurkeyLocation(item);
+            if (place is null) continue;
+
+            var id = ProviderText.Get(item, "shortcode") ?? ProviderText.Get(item, "code") ?? FeedSanitizer.ShortId(url!);
+            var description = FeedSanitizer.PlainText(ProviderText.Get(item, "description"));
+            var empType = ProviderText.Get(item, "employment_type")?.ToLowerInvariant() switch
+            {
+                "part-time" or "part_time" => "Yarı zamanlı",
+                "contract" or "temporary" => "Sözleşmeli",
+                "internship" or "intern" => "Staj",
+                _ => "Tam zamanlı"
+            };
+            var workplace = ProviderText.Get(item, "workplace_type")?.ToLowerInvariant() switch
+            {
+                "remote" => "Uzaktan",
+                "hybrid" => "Hibrit",
+                "on_site" => "Yerinde",
+                _ => ProviderText.Child(item, "telecommuting").ValueKind == JsonValueKind.True ? "Uzaktan" : "Belirtilmedi"
+            };
+            var published = ProviderText.PastDate(ProviderText.Get(item, "published_on") ?? ProviderText.Get(item, "created_at"), now);
+            jobs.Add(new JobInput(source.Id, ProviderText.Cut(id, 200), ProviderText.Cut(title, 250),
+                ProviderText.Cut(resolvedName, 250), description.Length > 0 ? description : title,
+                ProviderText.Cut(place, 250), null, empType, workplace, ProviderText.Get(item, "experience"),
+                [], [], url!, published, null, now, true, InTurkey: true));
+        }
+        return jobs;
+    }
+
+    private static string? ResolveTurkeyLocation(JsonElement item)
+    {
+        if (ProviderText.Child(item, "locations") is { ValueKind: JsonValueKind.Array } locs)
+        {
+            foreach (var l in locs.EnumerateArray())
+            {
+                var cc = ProviderText.Get(l, "countryCode") ?? ProviderText.Get(l, "country_code");
+                var country = ProviderText.Get(l, "country");
+                var city = ProviderText.Get(l, "city");
+                var region = ProviderText.Get(l, "region");
+                var joined = string.Join(", ", new[] { city, region, country }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                if (string.Equals(cc, "TR", StringComparison.OrdinalIgnoreCase) || (!string.IsNullOrEmpty(joined) && TurkishPlaces.IsInTurkey(joined)))
+                    return string.IsNullOrEmpty(joined) ? "Türkiye" : joined;
+            }
+        }
+        var flatLoc = ProviderText.Child(item, "location");
+        var flatCc = ProviderText.Get(flatLoc, "country_code") ?? ProviderText.Get(flatLoc, "countryCode");
+        var flatStr = ProviderText.Get(flatLoc, "location_str")
+            ?? string.Join(", ", new[] { ProviderText.Get(item, "city") ?? ProviderText.Get(flatLoc, "city"),
+                ProviderText.Get(item, "state") ?? ProviderText.Get(flatLoc, "region"),
+                ProviderText.Get(item, "country") ?? ProviderText.Get(flatLoc, "country") }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        if (string.Equals(flatCc, "TR", StringComparison.OrdinalIgnoreCase) || (!string.IsNullOrEmpty(flatStr) && TurkishPlaces.IsInTurkey(flatStr)))
+            return string.IsNullOrEmpty(flatStr) ? "Türkiye" : flatStr;
+        return null;
     }
 }
