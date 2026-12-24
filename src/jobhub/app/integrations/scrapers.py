@@ -11,7 +11,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from html import unescape
 from typing import ClassVar
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 from zlib import crc32
 
 from bs4 import BeautifulSoup, Tag
@@ -20,7 +20,7 @@ from app.integrations.base import FetchResult, JobSourceAdapter, SourceConfig, S
 from app.integrations.feeds import json_ld_nodes, node_types, parse_job_posting
 from app.integrations.http import Fetcher, FetchError
 from app.schemas.job import RawJob
-from app.utils.places import mentions_turkey
+from app.utils.places import find_place, mentions_turkey
 from app.utils.text import fold, is_allowed_url
 
 ISTANBUL = timezone(timedelta(hours=3))
@@ -51,6 +51,14 @@ def turkish_title(value: str) -> str:
     return " ".join(("İ" if w[0] == "i" else w[0].upper()) + w[1:] for w in words)
 
 
+def _java_date(value: str) -> datetime | None:
+    """'Sun Dec 20 02:00:00 UTC 2026'"""
+    try:
+        return datetime.strptime(value, "%a %b %d %H:%M:%S UTC %Y").replace(tzinfo=UTC)
+    except ValueError:
+        return None
+
+
 def _text(node: Tag | None) -> str:
     return node.get_text(" ", strip=True) if node else ""
 
@@ -66,6 +74,9 @@ class DetailScraper(JobSourceAdapter):
 
     @abstractmethod
     def read_detail(self, item: RawJob, page: str) -> RawJob | None: ...
+
+    async def read_page(self, http: Fetcher, url: str) -> str:
+        return await http.crawl(url)
 
     def _due(self, item: RawJob) -> bool:
         return crc32(item.external_id.encode()) % _REREAD_EVERY == self.source.cursor % _REREAD_EVERY
@@ -87,7 +98,7 @@ class DetailScraper(JobSourceAdapter):
                 complete = complete and not known
                 continue
             try:
-                job = self.read_detail(item, await http.crawl(item.url))
+                job = self.read_detail(item, await self.read_page(http, item.url))
                 if job is None:
                     raise FetchError("no_postings", f"{urlsplit(item.url).hostname}: ilan sayfası beklenen yapıda değil.")
             except FetchError as exc:
@@ -203,16 +214,17 @@ class KocKariyerimScraper(DetailScraper):
         )
 
 
-class HrPeakScraper(DetailScraper):
-    """HRPeak altyapısını kullanan şirketlerin kariyer siteleri. Yeni şirket, ayarlara alan adı ekleyerek açılır."""
-
-    kind: ClassVar[str] = "hrpeak"
-    MAX_PAGES: ClassVar[int] = 30
+class CompanySitesScraper(DetailScraper):
+    """Aynı altyapıyı kullanan şirketlerin kendi kariyer siteleri. Yeni şirket, ayarlara alan adı ekleyerek açılır."""
 
     def get_source_status(self) -> SourceStatus:
         if not self.source.config.get("companies"):
             return SourceStatus("not_configured", "Şirket listesi boş.", "Ayarlara şirketin kariyer sitesi alan adını ekleyin.")
-        return SourceStatus("active", "Şirketlerin herkese açık kariyer sayfaları; robots.txt bütün sayfalara izin veriyor.")
+        return SourceStatus("active", "Şirketlerin herkese açık kariyer sayfaları; robots.txt kurallarına uyulur.")
+
+    @abstractmethod
+    async def list_jobs(self, http: Fetcher, host: str, company: str) -> tuple[list[RawJob], bool]:
+        """Şirketin ilanları ve listenin eksiksiz okunup okunmadığı."""
 
     async def fetch_jobs(self, http: Fetcher) -> FetchResult:
         result = FetchResult()
@@ -221,7 +233,7 @@ class HrPeakScraper(DetailScraper):
             try:
                 if not is_allowed_url(f"https://{host}/", self.source.allowed_hosts):
                     raise FetchError("invalid_url", "alan adı bu kaynağın izinli adresleri arasında değil.")
-                items, complete = await self._list(http, host, company)
+                items, complete = await self.list_jobs(http, host, company)
             except FetchError as exc:
                 result.problems.append(FetchError(exc.code, f"{company}: {exc}"))
                 continue
@@ -230,7 +242,14 @@ class HrPeakScraper(DetailScraper):
             raise result.problems[0]
         return result
 
-    async def _list(self, http: Fetcher, host: str, company: str) -> tuple[list[RawJob], bool]:
+
+class HrPeakScraper(CompanySitesScraper):
+    """HRPeak altyapısını kullanan şirketler."""
+
+    kind: ClassVar[str] = "hrpeak"
+    MAX_PAGES: ClassVar[int] = 30
+
+    async def list_jobs(self, http: Fetcher, host: str, company: str) -> tuple[list[RawJob], bool]:
         items: dict[str, RawJob] = {}
         for page in range(self.MAX_PAGES):
             html = await http.crawl(f"https://{host}/jobs" + (f"?p={page}" if page else ""))
@@ -268,6 +287,60 @@ class HrPeakScraper(DetailScraper):
             return None
         facts = " ".join(_text(x) for x in body.select("div.yayinTarih"))
         return item.model_copy(update={"description": str(text), "work_model": facts, "employment_type": facts})
+
+
+class SuccessFactorsScraper(CompanySitesScraper):
+    """SAP SuccessFactors kariyer siteleri: ilan adresleri site haritasından, bilgiler ilan sayfasından okunur."""
+
+    kind: ClassVar[str] = "successfactors"
+
+    async def list_jobs(self, http: Fetcher, host: str, company: str) -> tuple[list[RawJob], bool]:
+        jobs = []
+        for found in re.findall(r"<loc>\s*([^<\s]+)", await http.crawl(f"https://{host}/sitemap.xml")):
+            url = unescape(found)
+            match = re.search(r"/job/([^/]+)/(\d+)/?$", urlsplit(url).path)
+            if match:
+                # Adres "Şehir-Başlık" biçimindedir; sayfada konum yoksa şehir buradan bulunur.
+                name = unquote(match[1]).replace("-", " ")
+                jobs.append(RawJob(external_id=f"{host}:{match[2]}", url=url, title=name, company=company, location=name))
+        return jobs, True
+
+    async def read_page(self, http: Fetcher, url: str) -> str:
+        return await http.crawl(url, redirects=2)
+
+    def read_detail(self, item: RawJob, page: str) -> RawJob | None:
+        soup = BeautifulSoup(page, "html.parser")
+
+        def prop(name: str) -> str:
+            node = soup.select_one(f'[itemprop="{name}"]')
+            return (str(node.get("content") or "") or _text(node)).strip() if node else ""
+
+        title = prop("title") or re.split(r"\s+(?:İş Ayrıntıları|Job Details)\s*\|", _text(soup.title))[0]
+        body = soup.select_one(".jobdescription") or soup.select_one(".jobDisplayShell")
+        if body is None or not title:
+            return None
+        for extra in body.select("script, style, a, button, h1, form, .aria-jobDescRegionHeader-hidden"):
+            extra.decompose()
+        for waiting in body.find_all(string=re.compile(r"^\s*(?:Lütfen bekleyin|Please wait)\.\.\.\s*$")):
+            waiting.extract()
+        text = _text(body)
+        written = re.search(r"(?:İLAN TARİHİ|İlan Başlangıç Tarihi):\s*(\d{1,2}\.\d{1,2}\.\d{4})", text)
+        american = re.search(r"JOB POSTING DATE:\s*(\d{1,2})/(\d{1,2})/(\d{2})\b", text)
+        shown = written[1] if written else f"{american[2]}.{american[1]}.20{american[3]}" if american else None
+        address = prop("streetAddress")
+        city, district = find_place(item.location or "")
+        in_turkey = address.endswith(", TR") if address else city is not None
+        place = address.removesuffix(", TR") or ", ".join(p for p in (district, city) if p)
+        return item.model_copy(
+            update={
+                "title": title,
+                "description": str(body),
+                "location": place or None,
+                "in_turkey": in_turkey,
+                "published_at": _java_date(prop("datePosted")) or parse_day(shown),
+                "expires_at": _java_date(prop("validThrough")),
+            }
+        )
 
 
 class BaykarScraper(DetailScraper):

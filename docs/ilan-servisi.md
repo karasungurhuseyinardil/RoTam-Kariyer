@@ -30,7 +30,7 @@ Anahtar değiştirirken iki tarafta aynı anda güncelleyin. Arada geçen süred
 | Durum | Kaynaklar |
 | --- | --- |
 | Resmî veya açık API | Lever, Greenhouse, Ashby, Workable, SmartRecruiters, Recruitee (şirketlerin kariyer sayfaları), Jooble, Jobicy, Himalayas, Arbeitnow |
-| Herkese açık sayfadan okunan | İŞKUR, 24 Saatte İş, Koç Kariyerim, HRPeak kullanan şirketler (Medipol, Roketsan, BİM, TEI, Onur Market), Baykar |
+| Herkese açık sayfadan okunan | İŞKUR, 24 Saatte İş, Koç Kariyerim, HRPeak kullanan şirketler (Medipol, Roketsan, BİM, TEI, Onur Market), SuccessFactors kullanan şirketler (Eczacıbaşı, Rönesans, Borusan, Çalık, Gratis), Baykar |
 | Doğrudan | İşverenin RoTam'a verdiği ilanlar |
 | Kullanım koşulu engelliyor | Kariyer.net, LinkedIn, Indeed Türkiye, Eleman.net, Secretcv, Yenibiris, İşin Olsun, Youthall, Techcareer, Wellfound, Remotive |
 
@@ -40,9 +40,9 @@ Anahtar değiştirirken iki tarafta aynı anda güncelleyin. Arada geçen süred
 
 - **İŞKUR**: Özel sektör ilanlarının yalnızca liste bilgisi alınır. İşyeri adını İŞKUR sadece üyelerine gösterdiği için ilan "Şirket belirtilmedi" görünür; aday, bağlantıyla İŞKUR sayfasına gider. Her altı saatte ilk 25 sayfa ile arşivin sıradaki 125 sayfası okunur; bütün liste iki ile üç günde bir taranır. Yayın tarihi, İŞKUR'un "son 24 saat, 1 hafta, 15 gün" süzgeçlerinden yaklaşık bulunur ve aralığın eski ucu yazılır.
 - **24 Saatte İş**: Site haritası üç saatte bir okunur, yalnızca yeni veya değişmiş ilanın sayfası istenir.
-- **Koç Kariyerim, HRPeak, Baykar**: Yeni ilanın sayfası hemen, bilinen ilanınki yedi çalıştırmada bir okunur. Koç sayfasındaki ilan sorumlusunun adı kişisel veri olduğu için alınmaz. Baykar'ın ana sayfası ilanların tamamını göstermez.
+- **Koç Kariyerim, HRPeak, SuccessFactors, Baykar**: Yeni ilanın sayfası hemen, bilinen ilanınki yedi çalıştırmada bir okunur. Koç sayfasındaki ilan sorumlusunun adı kişisel veri olduğu için alınmaz. Baykar'ın ana sayfası ilanların tamamını göstermez.
 
-HRPeak kullanan başka bir şirket (`sirket.hrpeak.com`) panelden **İlan Kaynakları > Şirket kariyer sayfaları (HRPeak)** ayarına `alan-adı=Şirket adı` satırıyla eklenir.
+HRPeak kullanan başka bir şirket (`sirket.hrpeak.com`) panelden **İlan Kaynakları > Şirket kariyer sayfaları (HRPeak)** ayarına `alan-adı=Şirket adı` satırıyla eklenir. HRPeak, Render sunucusundan gelen istekleri çoğu şirkette reddediyor; bu engel aşılmaz, yalnızca yanıt veren siteler okunur.
 
 Koşulları izin vermeyen platforma hiçbir istek gönderilmez; gerekçe panelde yazar. Platform yazılı izinle bir ilan beslemesi verirse `JOBHUB_PARTNER_<KOD>_FEED_URL` ve gerekiyorsa `JOBHUB_PARTNER_<KOD>_FEED_TOKEN` tanımlanır; kaynak bundan sonra panelden açılabilir.
 

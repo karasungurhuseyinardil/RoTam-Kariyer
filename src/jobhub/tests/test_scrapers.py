@@ -293,3 +293,43 @@ async def test_robots_rules_apply_to_forms_too():
     with pytest.raises(FetchError, match=re.escape("robots.txt")):
         await run(make("iskur"), site)
     assert site.pages() == []
+
+
+async def test_successfactors_follows_redirects_only_inside_the_site():
+    base = "https://careers.borusan.com"
+    old = '<h1>x</h1><span itemprop="streetAddress">İzmir, TR</span><meta itemprop="datePosted" content="Sun Dec 20 02:00:00 UTC 2026"><span itemprop="title">Uzman</span><div class="jobdescription"><p>Görev</p></div>'
+    new = '<title>Bütçe Müdürü İş Ayrıntıları | Borusan</title><div class="jobDisplayShell"><script>var a</script><a>Şimdi Başvur</a><i>Lütfen bekleyin...</i><b>JOB POSTING DATE:</b> <b>12/22/26</b><p>Bütçe hazırlamak</p></div>'
+
+    def answer(request: httpx.Request):
+        path = request.url.path
+        if path == "/sitemap.xml":
+            return (
+                "".join(f"<loc>{base}/job/{p}/</loc>" for p in ("İzmir-Uzman/1", "Bursa-Bütçe-Müdürü/2", "Milano-Analyst/3", "Ankara-Kaçak/4"))
+                + f"<loc>{base}/about/</loc>"
+            )
+        return {
+            "/job/İzmir-Uzman/1/": old,
+            "/job/Bursa-Bütçe-Müdürü/22-tr_TR/": new,
+            "/job/Milano-Analyst/3/": new,
+            "/robots.txt": "User-agent: *\nDisallow: /services/",
+        }.get(path)
+
+    site = Site(answer)
+    moves = {"2": "/job/Bursa-Bütçe-Müdürü/22-tr_TR/", "4": "https://example.com/job/4/"}
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        key = request.url.path.rstrip("/").rsplit("/", 1)[-1]
+        return httpx.Response(302, headers={"location": moves[key].encode()}) if key in moves else site(request)
+
+    http = Fetcher("RoTamKariyerBot/1.0", min_interval=0, transport=httpx.MockTransport(handle))
+    adapter = make("successfactors-tr", config={"companies": {"careers.borusan.com": "Borusan"}})
+    async with http:
+        result = await adapter.fetch_jobs(http)
+    jobs = [adapter.normalize_job(j, NOW) for j in result.jobs]
+    assert [(j.title, j.city, j.in_turkey, j.description) for j in jobs] == [
+        ("Uzman", "İzmir", True, "Görev"),
+        ("Bütçe Müdürü", "Bursa", True, "JOB POSTING DATE: 12/22/26Bütçe hazırlamak"),
+        ("Bütçe Müdürü", None, False, "JOB POSTING DATE: 12/22/26Bütçe hazırlamak"),
+    ]
+    assert [j.published_at for j in result.jobs[:2]] == [datetime(2026, 12, 20, 2, tzinfo=UTC), datetime(2026, 12, 21, 21, tzinfo=UTC)]
+    assert [p.code for p in result.problems] == ["http_error"] and not any("example.com" in u for u in site.seen)

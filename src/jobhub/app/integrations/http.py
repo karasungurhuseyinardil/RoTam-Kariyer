@@ -7,7 +7,7 @@ import socket
 import time
 from email.utils import parsedate_to_datetime
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 
@@ -25,6 +25,12 @@ class FetchError(Exception):
     def __init__(self, code: str, message: str):
         super().__init__(message)
         self.code = code
+
+
+class RedirectError(FetchError):
+    def __init__(self, host: str, status: int, location: str):
+        super().__init__("http_error", f"{host} HTTP {status} döndürdü.")
+        self.location = location
 
 
 class RobotsRules:
@@ -139,7 +145,7 @@ class Fetcher:
                 if size > MAX_RESPONSE_BYTES:
                     raise FetchError("too_large", "Kaynak yanıtı boyut sınırını aştı.")
                 chunks.append(chunk)
-            headers = {k: v for k, v in response.headers.items() if k not in ("content-encoding", "content-length")}
+            headers = [(k, v) for k, v in response.headers.raw if k.lower() not in (b"content-encoding", b"content-length")]
             return httpx.Response(response.status_code, headers=headers, content=b"".join(chunks))
 
     @staticmethod
@@ -161,6 +167,8 @@ class Fetcher:
             raise FetchError("forbidden", f"{host} erişimi reddetti (HTTP {status}). Engel aşılmaya çalışılmaz.")
         if status in (404, 410):
             raise FetchError("not_found", f"{host} adresi bulunamadı (HTTP {status}).")
+        if status in (301, 302, 303, 307, 308):
+            raise RedirectError(host, status, response.headers.get("location", ""))
         if not 200 <= status < 300:
             raise FetchError("http_error", f"{host} HTTP {status} döndürdü.")
         return response
@@ -172,8 +180,11 @@ class Fetcher:
         except ValueError as exc:
             raise FetchError("invalid_payload", "Kaynak geçerli JSON döndürmedi.") from exc
 
-    async def crawl(self, url: str, form: dict[str, str] | None = None) -> str:
-        """HTML ve RSS sayfaları: önce robots.txt, sonra bot doğrulama sayfası denetimi. form verilirse arama formu gönderilir."""
+    async def crawl(self, url: str, form: dict[str, str] | None = None, *, redirects: int = 0) -> str:
+        """HTML ve RSS sayfaları: önce robots.txt, sonra bot doğrulama sayfası denetimi. form verilirse arama formu gönderilir.
+
+        redirects, aynı site içinde izlenecek en çok yönlendirme sayısıdır; hedef de robots.txt denetiminden geçer.
+        """
         parts = urlsplit(url)
         origin = f"https://{(parts.hostname or '').lower()}"
         if origin not in self._robots:
@@ -188,7 +199,13 @@ class Fetcher:
         if not rules.allows((parts.path or "/") + (f"?{parts.query}" if parts.query else "")):
             raise FetchError("robots_denied", "robots.txt bu adresin otomatik okunmasına izin vermiyor.")
         method = "GET" if form is None else "POST"
-        text = (await self.request(method, url, delay=max(1.0, rules.delay), data=form)).text
+        try:
+            text = (await self.request(method, url, delay=max(1.0, rules.delay), data=form)).text
+        except RedirectError as exc:
+            target = urljoin(url, exc.location)
+            if redirects < 1 or not is_allowed_url(target, [(parts.hostname or "").lower()]):
+                raise
+            return await self.crawl(target, redirects=redirects - 1)
         if len(text) < 60_000 and _CHALLENGE.search(text):
             raise FetchError("bot_protection", "Sayfa bot doğrulaması istiyor; aşılmaya çalışılmaz.")
         return text

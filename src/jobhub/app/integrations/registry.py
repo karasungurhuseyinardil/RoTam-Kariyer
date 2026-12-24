@@ -37,6 +37,7 @@ ADAPTERS: dict[str, type[JobSourceAdapter]] = {
         scrapers.YirmiDortSaatteIsScraper,
         scrapers.KocKariyerimScraper,
         scrapers.HrPeakScraper,
+        scrapers.SuccessFactorsScraper,
         scrapers.BaykarScraper,
         feeds.PushAdapter,
     )
@@ -201,6 +202,22 @@ SEEDS = [
                 "kariyer.bim.com.tr": "BİM",
                 "tei.hrpeak.com": "TEI - TUSAŞ Motor Sanayii",
                 "onurmarket.hrpeak.com": "Onur Market",
+            }
+        },
+    ),
+    SeedSource(
+        "successfactors-tr",
+        "Şirket kariyer sayfaları (SuccessFactors)",
+        "successfactors",
+        ["careers.eczacibasi.com", "careers.ronesans.com", "careers.borusan.com", "careers.calik.com", "kariyer.gratis.com"],
+        90,
+        config={
+            "companies": {
+                "careers.eczacibasi.com": "Eczacıbaşı",
+                "careers.ronesans.com": "Rönesans Holding",
+                "careers.borusan.com": "Borusan",
+                "careers.calik.com": "Çalık Holding",
+                "kariyer.gratis.com": "Gratis",
             }
         },
     ),

@@ -38,7 +38,9 @@ def _check_config(adapter: str, config: dict[str, Any], hosts: list[str]) -> dic
     """Yalnızca bilinen anahtarlar kabul edilir; adresler kaynağın kendi alan adında olmalıdır."""
     allowed = {"career_page": {"urls", "company"}, "rss": {"urls", "company", "location", "in_turkey"}, "remotive": {"license_confirmed"}}.get(adapter)
     if allowed is None:
-        allowed = {"companies"} if adapter in ("smartrecruiters", "lever", "greenhouse", "ashby", "workable", "recruitee", "hrpeak") else set()
+        allowed = (
+            {"companies"} if adapter in ("smartrecruiters", "lever", "greenhouse", "ashby", "workable", "recruitee", "hrpeak", "successfactors") else set()
+        )
     if adapter == "iskur":
         allowed = {"fresh_pages", "archive_pages"}
         if any(not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= 300 for v in config.values()):
