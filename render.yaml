@@ -40,6 +40,9 @@ services:
       # https://tr.jooble.org/api/about adresinden alınan ücretsiz anahtar (boşsa Jooble kaynağı atlanır)
       - key: Providers__Jooble__ApiKey
         sync: false
+      # Shopier > Hesabım > Kişisel Erişim Anahtarı (PAT). Boşsa siteden satın alma kapalıdır.
+      - key: Payments__Shopier__AccessToken
+        sync: false
       # tools/kamu-ilan görevinin kamu ilanlarını göndermek için kullandığı gizli anahtar
       - key: Ingest__Key
         sync: false

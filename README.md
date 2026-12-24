@@ -42,6 +42,7 @@ Kayıt, doğrulama ve parola sıfırlama için SMTP gerekir. Smtp__Host, Smtp__P
 
 ## Ödeme ve Mağaza Ortam Değişkenleri
 
+- **Web (Shopier)**: `Payments__Shopier__AccessToken` (kişisel erişim anahtarı). Boşken satın alma kapalıdır; bildirim aboneliği açılışta kendiliğinden kurulur.
 - **Web (iyzico)**: `Payments__Iyzico__Enabled=true`, `Payments__Iyzico__BaseUrl`, `Payments__Iyzico__ApiKey`, `Payments__Iyzico__SecretKey`, `Payments__Iyzico__WebhookSecret`
 - **Apple App Store**: `StoreBilling__Apple__Enabled=true`, `StoreBilling__Apple__KeyId`, `StoreBilling__Apple__IssuerId`, `StoreBilling__Apple__PrivateKey`
 - **Google Play**: `StoreBilling__Google__Enabled=true`, `StoreBilling__Google__PackageName`, `StoreBilling__Google__ServiceAccountJson`

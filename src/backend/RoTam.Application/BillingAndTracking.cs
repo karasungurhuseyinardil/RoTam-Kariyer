@@ -19,7 +19,8 @@ public sealed record VerifiedPaymentEvent(
     decimal Amount,
     string Currency,
     DateTime OccurredAt,
-    string? Reason = null);
+    string? Reason = null,
+    bool Recurring = true);
 
 public interface IPaymentProvider
 {
@@ -61,22 +62,24 @@ public static class SubscriptionLifecycle
         Payment payment,
         PlanPrice price,
         VerifiedPaymentEvent ev,
-        DateTime nowUtc)
+        DateTime nowUtc,
+        DateTime? paidUntil = null)
     {
-        if (!AmountsMatch(price.Amount, price.Currency, ev.Amount, ev.Currency))
+        // Fiyat ödeme sürerken değişmiş olabilir; ölçüt, ödeme başlatılırken kaydedilen tutardır.
+        if (!AmountsMatch(payment.Amount, payment.Currency, ev.Amount, ev.Currency))
             throw new InvalidOperationException("Ödeme tutarı veya para birimi plan fiyatıyla eşleşmiyor.");
 
         switch (ev.Kind)
         {
             case PaymentWebhookKind.Succeeded:
-                var isOneTime = price.Period.Equals("one_time", StringComparison.OrdinalIgnoreCase);
+                var isOneTime = !ev.Recurring || price.Period.Equals("one_time", StringComparison.OrdinalIgnoreCase);
                 payment.Status = PaymentStatus.Succeeded;
                 payment.UpdatedAt = nowUtc;
                 subscription.Status = SubscriptionStatus.Active;
                 if (subscription.StartDate == default || subscription.EndDate <= nowUtc)
                 {
                     subscription.StartDate = nowUtc;
-                    subscription.EndDate = CalculateEndDate(nowUtc, price.Period);
+                    subscription.EndDate = CalculateEndDate(paidUntil > nowUtc ? paidUntil.Value : nowUtc, price.Period);
                 }
                 subscription.AutoRenew = !isOneTime;
                 subscription.RenewalDate = isOneTime ? null : subscription.EndDate;

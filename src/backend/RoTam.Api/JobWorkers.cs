@@ -138,6 +138,8 @@ public sealed class RecurringJobSetup(
                     new RecurringJobOptions { TimeZone = syncTz });
                 recurring.AddOrUpdate<WhatsAppDispatcher>("whatsapp-dispatch", x => x.Run(CancellationToken.None), Cron.Minutely());
                 recurring.AddOrUpdate<JobNotificationWorker>("job-notifications", x => x.Run(CancellationToken.None), "*/15 * * * *");
+                recurring.AddOrUpdate<ShopierSyncWorker>("shopier-sync", x => x.Run(CancellationToken.None), "*/5 * * * *");
+                jobs.Enqueue<ShopierSyncWorker>(x => x.RegisterWebhooks(CancellationToken.None));
                 recurring.AddOrUpdate<CommunicationRetentionWorker>("communication-retention", x => x.Run(CancellationToken.None), Cron.Daily());
 
                 if (config.GetValue("Jobs:SyncOnStartup", true))

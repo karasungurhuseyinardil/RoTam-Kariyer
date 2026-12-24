@@ -119,6 +119,14 @@ builder.Services.AddHttpClient<IyzicoPaymentProvider>(client =>
     client.MaxResponseContentBufferSize = 256 * 1024;
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<IPaymentProvider>(sp => sp.GetRequiredService<IyzicoPaymentProvider>());
+builder.Services.AddHttpClient<ShopierPaymentProvider>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(20);
+    client.MaxResponseContentBufferSize = 4 * 1024 * 1024;
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<IPaymentProvider>(sp => sp.GetRequiredService<ShopierPaymentProvider>());
+builder.Services.AddScoped<PaymentProcessor>();
+builder.Services.AddScoped<ShopierSyncWorker>();
 builder.Services.AddScoped<IStoreReceiptValidator, AppleAppStoreValidator>();
 builder.Services.AddScoped<IStoreReceiptValidator, GooglePlayValidator>();
 builder.Services.AddScoped<WhatsAppWorker>();

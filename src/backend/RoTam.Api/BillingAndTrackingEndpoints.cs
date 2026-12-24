@@ -138,6 +138,15 @@ public static class BillingAndTrackingEndpoints
                 : (!string.IsNullOrWhiteSpace(clientBase) ? clientBase + "/panel/abonelik" : throw new InvalidOperationException("Client:BaseUrl eksik."));
 
             var now = DateTime.UtcNow;
+            if (provider.Code == ShopierPaymentProvider.ProviderCode)
+            {
+                // Aynı paket için açık bir ödeme sayfası varsa mağazada ikinci ürün açılmaz.
+                var open = await db.Payments.AsNoTracking().Where(p => p.UserId == uid && p.PlanPriceId == price.Price.Id && p.Provider == provider.Code
+                    && p.Status == PaymentStatus.Pending && p.Amount == price.Price.Amount && p.CreatedAt > now.AddHours(-24))
+                    .OrderByDescending(p => p.CreatedAt).FirstOrDefaultAsync(ct);
+                if (open is not null)
+                    return Results.Ok(new { paymentId = open.Id, provider = provider.Code, redirectUrl = ShopierPaymentProvider.ProductUrl(open.ExternalPaymentId) });
+            }
             var sub = new Subscription
             {
                 UserId = uid, PlanId = price.Plan.Id, Status = SubscriptionStatus.Pending,
@@ -231,11 +240,26 @@ public static class BillingAndTrackingEndpoints
             return Results.Ok(new { subscriptionId = sub.Id, status = sub.Status.ToString(), sub.EndDate });
         }).RequireAuthorization().RequireRateLimiting("billing");
 
+        // Gövdeden yalnızca sipariş kimliği alınır; ödeme bilgisi Shopier API'sinden okunur.
+        app.MapPost("/webhooks/payments/shopier", async (HttpRequest request, ShopierPaymentProvider shopier, ShopierSyncWorker worker, CancellationToken ct) =>
+        {
+            if (!shopier.IsConfigured) return Problem(503, "Ödeme sağlayıcısı yapılandırılmadı.");
+            const int maxBytes = 256 * 1024;
+            if (request.ContentLength > maxBytes) return Results.StatusCode(413);
+            using var ms = new MemoryStream();
+            await request.Body.CopyToAsync(ms, ct);
+            if (ms.Length > maxBytes) return Results.StatusCode(413);
+            if (ShopierPaymentProvider.OrderIdFrom(ms.ToArray()) is not { } orderId) return Results.BadRequest();
+            try { await worker.Apply(await shopier.ReadOrderAsync(orderId, ct), ct); }
+            catch (PaymentProviderException) { return Results.StatusCode(502); }
+            return Results.Ok();
+        }).RequireRateLimiting("billing");
+
         app.MapPost("/webhooks/payments/{provider}", async (
             string provider,
             HttpRequest request,
             IEnumerable<IPaymentProvider> providers,
-            CareerDbContext db,
+            PaymentProcessor processor,
             CancellationToken ct) =>
         {
             var adapter = providers.FirstOrDefault(p => string.Equals(p.Code, provider, StringComparison.OrdinalIgnoreCase));
@@ -256,55 +280,12 @@ public static class BillingAndTrackingEndpoints
             try { ev = adapter.ParseWebhook(body); }
             catch (JsonException) { return Results.BadRequest(); }
 
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
-            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(734215902::bigint)", ct);
-
-            if (await db.PaymentTransactions.AnyAsync(t => t.Provider == adapter.Code && t.ExternalEventId == ev.ExternalEventId, ct))
+            try
             {
-                await tx.CommitAsync(ct);
-                return Results.Ok();
+                return await processor.Apply(ev, SubscriptionLifecycle.PayloadHash(body), ct) == PaymentResult.Unknown
+                    ? Results.NotFound() : Results.Ok();
             }
-
-            var payment = await db.Payments.SingleOrDefaultAsync(p =>
-                p.Provider == adapter.Code && p.ExternalPaymentId == ev.ExternalPaymentId, ct);
-            if (payment is null || payment.SubscriptionId is null)
-            {
-                await tx.CommitAsync(ct);
-                return Results.NotFound();
-            }
-
-            var sub = await db.Subscriptions.SingleOrDefaultAsync(s => s.Id == payment.SubscriptionId, ct);
-            var price = await db.Prices.AsNoTracking().SingleOrDefaultAsync(p => p.Id == payment.PlanPriceId, ct);
-            if (sub is null || price is null)
-            {
-                await tx.CommitAsync(ct);
-                return Results.NotFound();
-            }
-
-            SubscriptionEvent subEvent;
-            try { subEvent = SubscriptionLifecycle.ApplyPaymentEvent(sub, payment, price, ev, DateTime.UtcNow); }
-            catch (InvalidOperationException ex)
-            {
-                await tx.RollbackAsync(ct);
-                return Problem(400, ex.Message);
-            }
-
-            db.PaymentTransactions.Add(new PaymentTransaction
-            {
-                PaymentId = payment.Id,
-                Provider = adapter.Code,
-                ExternalEventId = ev.ExternalEventId,
-                EventType = ev.Kind.ToString(),
-                Status = payment.Status,
-                Amount = ev.Amount,
-                Currency = ev.Currency,
-                PayloadHash = SubscriptionLifecycle.PayloadHash(body),
-                OccurredAt = ev.OccurredAt
-            });
-            db.SubscriptionEvents.Add(subEvent);
-            await db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
-            return Results.Ok();
+            catch (InvalidOperationException ex) { return Problem(400, ex.Message); }
         }).RequireRateLimiting("billing");
 
         // Kayıtlı ilanlar (aktif herhangi bir üye paketi ile erişilebilir)

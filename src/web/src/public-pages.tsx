@@ -61,8 +61,8 @@ export function Home() {
             <p>Hayır. Minimum puan şartı ile geçmiş taban puan ayrı tutulur; eksik veya özel şart içeren kadrolarda kesin uygunluk iddia edilmez, resmi kılavuz esas alınır.</p>
           </article>
           <article className="feature-card">
-            <h3>Tek seferlik paket otomatik yenilenir mi?</h3>
-            <p>Hayır. Tek seferlik (30 gün) seçenek dönem sonunda otomatik çekim yapmaz. Yalnızca aylık veya yıllık aboneliklerde istersen tek tıkla yenilemeyi kapatabilirsin.</p>
+            <h3>Üyelik otomatik yenilenir mi?</h3>
+            <p>Hayır. Hiçbir pakette kartından kendiliğinden çekim yapılmaz. Süre bitince istersen yeniden satın alırsın; bitmeden alırsan yeni süre kalan günlerin üstüne eklenir.</p>
           </article>
         </div>
       </div>
