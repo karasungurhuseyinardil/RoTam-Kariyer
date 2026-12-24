@@ -8,6 +8,16 @@ public static class JobQueries
 {
     private static string Pattern(string value) => "%" + value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
 
+    /// <summary>Kaynağın şirket adını vermediği ilanlarda görünen metin.</summary>
+    public const string UnknownCompany = "Şirket belirtilmedi";
+
+    /// <summary>Kapanan hub ilanı bu kadar gün sonra silinir. İlan servisindeki closed_retention_days ile aynıdır.</summary>
+    public const int ClosedRetentionDays = 30;
+
+    /// <summary>Puanlanacak havuz: şirketi ve ayrıntısı belli ilanlar, yalnızca özet veren kaynaklardan önce gelir.</summary>
+    public static IOrderedQueryable<JobListing> BestFirst(this IQueryable<JobListing> jobs) => jobs
+        .OrderByDescending(j => j.InTurkey).ThenBy(j => j.Company == UnknownCompany).ThenByDescending(j => j.PublishedAt).ThenBy(j => j.Id);
+
     /// <summary>Kaynağı açık, gizlenmemiş ve silinmemiş ilanlar.</summary>
     public static IQueryable<JobListing> VisibleJobs(this CareerDbContext db) => db.Jobs.AsNoTracking()
         .Where(j => !j.IsHidden && !j.IsDeleted && j.MergedIntoId == null && db.JobSources.Any(s => s.Id == j.SourceId && s.IsEnabled));

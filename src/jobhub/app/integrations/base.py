@@ -32,6 +32,10 @@ class FetchResult:
     # Eksiksiz okunan kapsamlar. Yalnızca bunlarda artık bulunmayan ilanlar yayından kalkar.
     complete_scopes: set[str] = field(default_factory=set)
     problems: list[FetchError] = field(default_factory=list)
+    # Kaynağın listesinde duran ama sayfası yeniden okunmayan ilanlar; yalnızca son görülme zamanı güncellenir.
+    unchanged_ids: set[str] = field(default_factory=set)
+    # Sonraki çalıştırmada SourceConfig.cursor olarak geri verilir. Boşsa her çalıştırmada bir artar.
+    cursor: int | None = None
 
 
 @dataclass(frozen=True)
@@ -39,12 +43,16 @@ class SourceConfig:
     code: str
     allowed_hosts: list[str]
     config: Mapping[str, Any]
+    cursor: int = 0
+    # Etkin ilanların kaynak kimliği ve son görülme zamanı; yalnızca needs_known olan adapter için doldurulur.
+    known: Mapping[str, datetime] = field(default_factory=dict)
 
 
 class JobSourceAdapter(ABC):
     """Bütün ilan kaynaklarının uyduğu sözleşme."""
 
     kind: ClassVar[str]
+    needs_known: ClassVar[bool] = False
 
     def __init__(self, source: SourceConfig):
         self.source = source

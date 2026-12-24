@@ -203,7 +203,7 @@ public sealed class JobHubSync(CareerDbContext db, JobHubClient hub, ILogger<Job
     {
         var primary = item.Sources.FirstOrDefault(s => s.IsPrimary) ?? item.Sources.FirstOrDefault();
         if (primary is not null && sources.TryGetValue(primary.Code, out var source)) { job.SourceId = source.Id; job.OriginalUrl = primary.Url; }
-        job.Title = item.Title; job.Company = item.Company?.Name ?? "Şirket belirtilmedi"; job.Description = item.Description;
+        job.Title = item.Title; job.Company = item.Company?.Name ?? JobQueries.UnknownCompany; job.Description = item.Description;
         job.Location = item.Location; job.City = item.City; job.District = item.District; job.InTurkey = item.InTurkey;
         job.EmploymentType = JobLabels.Employment(item.EmploymentType); job.WorkModel = JobLabels.WorkModel(item.WorkModel);
         job.Seniority = item.Seniority; job.ExperienceLevel = JobLabels.Seniority(item.Seniority); job.EducationLevel = Education(item.EducationLevel);

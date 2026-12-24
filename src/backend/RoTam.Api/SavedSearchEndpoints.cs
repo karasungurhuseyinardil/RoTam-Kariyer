@@ -93,7 +93,7 @@ public sealed class JobAlertWorker(CareerDbContext db, PlanLimits limits, Verifi
     IConfiguration config, ILogger<JobAlertWorker> log)
 {
     public const string UnsubscribePurpose = "job-alert-unsubscribe";
-    private const int MaxPerSearch = 50, MaxPerMail = 20;
+    private const int MaxPerSearch = 50, MaxPerMail = 20, MaxAgeDays = 7;
 
     [DisableConcurrentExecution(600)]
     [AutomaticRetry(Attempts = 1)]
@@ -123,7 +123,9 @@ public sealed class JobAlertWorker(CareerDbContext db, PlanLimits limits, Verifi
                 var now = DateTime.UtcNow;
                 // Bir saatlik örtüşme, o sırada kaydedilmekte olan ilanı kaçırmamak içindir; JobAlerts tekrarını engeller.
                 var from = search.LastCheckedAt.AddHours(-1) > search.CreatedAt ? search.LastCheckedAt.AddHours(-1) : search.CreatedAt;
-                var jobs = await db.OpenJobs(now).Where(j => j.FirstSeenAt > from).Search(db, criteria, now)
+                // Yeni eklenen bir kaynağın eski ilanları "yeni ilan" diye bildirilmez.
+                var recent = now.AddDays(-MaxAgeDays);
+                var jobs = await db.OpenJobs(now).Where(j => j.FirstSeenAt > from && j.PublishedAt > recent).Search(db, criteria, now)
                     .OrderByDescending(j => j.PublishedAt).Take(MaxPerSearch).Select(j => new { j.Id, j.Title, j.Company, j.Location }).ToListAsync(ct);
                 foreach (var job in jobs)
                 {

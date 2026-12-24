@@ -29,12 +29,22 @@ Anahtar değiştirirken iki tarafta aynı anda güncelleyin. Arada geçen süred
 
 | Durum | Kaynaklar |
 | --- | --- |
-| Çalışıyor | Lever, Greenhouse, Ashby, Workable, SmartRecruiters (şirketlerin açık kariyer API'leri), Jobicy, Himalayas, Arbeitnow, işverenin doğrudan verdiği ilanlar |
-| Anahtar veya ayar bekliyor | Jooble (`JOBHUB_JOOBLE_API_KEY`), Recruitee (şirket listesi) |
-| Resmî izin bekliyor | Kariyer.net, LinkedIn, Indeed Türkiye, Eleman.net, Secretcv, Yenibiris, İşin Olsun, Youthall, Techcareer, Wellfound, İŞKUR |
-| Kullanım şartı engelliyor | Remotive. Ücretli üyelik arkasında yayın için yazılı izin gerekir. |
+| Resmî veya açık API | Lever, Greenhouse, Ashby, Workable, SmartRecruiters, Recruitee (şirketlerin kariyer sayfaları), Jooble, Jobicy, Himalayas, Arbeitnow |
+| Herkese açık sayfadan okunan | İŞKUR, 24 Saatte İş, Koç Kariyerim, HRPeak kullanan şirketler (Medipol, Roketsan, BİM, TEI, Onur Market), Baykar |
+| Doğrudan | İşverenin RoTam'a verdiği ilanlar |
+| Kullanım koşulu engelliyor | Kariyer.net, LinkedIn, Indeed Türkiye, Eleman.net, Secretcv, Yenibiris, İşin Olsun, Youthall, Techcareer, Wellfound, Remotive |
 
-İzin bekleyen platforma hiçbir istek gönderilmez. Platform yazılı izinle bir ilan beslemesi verirse `JOBHUB_PARTNER_<KOD>_FEED_URL` ve gerekiyorsa `JOBHUB_PARTNER_<KOD>_FEED_TOKEN` tanımlanır; kaynak bundan sonra panelden açılabilir. CAPTCHA, giriş duvarı veya IP kısıtı aşılmaz.
+### Sayfadan okuma kuralları
+
+`app/integrations/scrapers.py` yalnızca robots.txt'si ve kullanım koşulları engel koymayan siteleri okur. Kendini `RoTamKariyerBot/1.0` olarak tanıtır, aynı siteye saniyede en çok bir istek atar. CAPTCHA, giriş duvarı veya erişim engeli görürse durur; vekil sunucu veya gizli API kullanmaz. Bir çalıştırmada okumaya en çok 12 dakika ayırır, kalan sayfalar sonraki çalıştırmada okunur.
+
+- **İŞKUR**: Özel sektör ilanlarının yalnızca liste bilgisi alınır. İşyeri adını İŞKUR sadece üyelerine gösterdiği için ilan "Şirket belirtilmedi" görünür; aday, bağlantıyla İŞKUR sayfasına gider. Her altı saatte ilk 25 sayfa ile arşivin sıradaki 125 sayfası okunur; bütün liste iki ile üç günde bir taranır. Yayın tarihi, İŞKUR'un "son 24 saat, 1 hafta, 15 gün" süzgeçlerinden yaklaşık bulunur ve aralığın eski ucu yazılır.
+- **24 Saatte İş**: Site haritası üç saatte bir okunur, yalnızca yeni veya değişmiş ilanın sayfası istenir.
+- **Koç Kariyerim, HRPeak, Baykar**: Yeni ilanın sayfası hemen, bilinen ilanınki yedi çalıştırmada bir okunur. Koç sayfasındaki ilan sorumlusunun adı kişisel veri olduğu için alınmaz. Baykar'ın ana sayfası ilanların tamamını göstermez.
+
+HRPeak kullanan başka bir şirket (`sirket.hrpeak.com`) panelden **İlan Kaynakları > Şirket kariyer sayfaları (HRPeak)** ayarına `alan-adı=Şirket adı` satırıyla eklenir.
+
+Koşulları izin vermeyen platforma hiçbir istek gönderilmez; gerekçe panelde yazar. Platform yazılı izinle bir ilan beslemesi verirse `JOBHUB_PARTNER_<KOD>_FEED_URL` ve gerekiyorsa `JOBHUB_PARTNER_<KOD>_FEED_TOKEN` tanımlanır; kaynak bundan sonra panelden açılabilir.
 
 Panelden **İlan Kaynakları > Kaynak ekle** ile yeni bir RSS beslemesi veya şirket kariyer sayfası eklenir. Kariyer sayfası, sayfadaki schema.org `JobPosting` verisini okur ve robots.txt kurallarına uyar. Farklı bir API için `app/integrations/base.py` içindeki sınıf genişletilir (`fetch_jobs`, `normalize_job`, `validate_job`, `get_source_status`) ve `registry.py` listesine eklenir.
 

@@ -9,15 +9,16 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import aliased
 
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker, lock_writes
 from app.integrations.base import FetchResult, JobSourceAdapter
 from app.integrations.http import Fetcher, FetchError
 from app.integrations.registry import SEEDS, build_adapter
-from app.models import JobSource, JobSourceLink, ScrapingLog, SourceSyncHistory, utcnow
+from app.models import Job, JobSource, JobSourceLink, ScrapingLog, SourceSyncHistory, utcnow
 from app.schemas.job import NormalizedJob, RawJob
-from app.services.ingestion import close_links, content_hash, save_job, touch_unchanged
+from app.services.ingestion import close_links, content_hash, save_job, touch_seen, touch_unchanged
 
 logger = logging.getLogger("jobhub.sync")
 RUN_LIMIT = timedelta(minutes=30)
@@ -51,7 +52,8 @@ async def ensure_sources() -> None:
             "is_enabled": s.enabled,
             "interval_minutes": s.interval_minutes,
             "priority": s.priority,
-            "stale_after_days": 14,
+            "stale_after_days": s.stale_after_days,
+            "cursor": 0,
             "consecutive_failures": 0,
             "created_at": utcnow(),
         }
@@ -101,7 +103,7 @@ def prepare(adapter: JobSourceAdapter, raws: Sequence[RawJob], now: datetime) ->
         if problems:
             rejected[problems[0]] += 1
             continue
-        prepared[job.external_id] = (job, content_hash(job, dated=raw.published_at is not None))
+        prepared[job.external_id] = (job, content_hash(job, dated=raw.published_at is not None and not raw.published_estimated))
     return list(prepared.values()), rejected
 
 
@@ -129,6 +131,23 @@ async def store(source: JobSource, items: list[tuple[NormalizedJob, str]], now: 
     return counts, failed
 
 
+async def known_links(source: JobSource) -> dict[str, datetime]:
+    """Kaynağın etkin ilanları ve son görülme zamanları."""
+    async with get_sessionmaker()() as session:
+        rows = await session.execute(
+            select(JobSourceLink.external_id, JobSourceLink.last_seen_at).where(JobSourceLink.source_id == source.id, JobSourceLink.is_active)
+        )
+        return {external_id: seen for external_id, seen in rows}
+
+
+async def touch_links(source: JobSource, external_ids: set[str], now: datetime) -> int:
+    if not external_ids:
+        return 0
+    async with get_sessionmaker()() as session, session.begin():
+        await lock_writes(session)
+        return await touch_seen(session, source, external_ids, now)
+
+
 async def close_missing(source: JobSource, scope: str, seen_since: datetime) -> tuple[int, bool]:
     """Eksiksiz okunan kapsamda bu çalıştırmada görülmeyen ilanları kapatır. (kapatılan, şüpheli)"""
     in_scope = (JobSourceLink.source_id == source.id) & (JobSourceLink.scope == scope)
@@ -154,7 +173,9 @@ async def close_expired() -> int:
     return closed
 
 
-async def _finish(source: JobSource, sync_id: uuid.UUID, values: dict[str, object], logs: list[ScrapingLog], error: FetchError | None) -> None:
+async def _finish(
+    source: JobSource, sync_id: uuid.UUID, values: dict[str, object], logs: list[ScrapingLog], error: FetchError | None, cursor: int | None = None
+) -> None:
     now = utcnow()
     async with get_sessionmaker()() as session, session.begin():
         session.add_all(logs)
@@ -165,6 +186,7 @@ async def _finish(source: JobSource, sync_id: uuid.UUID, values: dict[str, objec
         row.running_since = None
         if error is None:
             row.last_success_at, row.last_error, row.consecutive_failures = now, None, 0
+            row.cursor = cursor if cursor is not None else (row.cursor + 1) % 1_000_000
             row.next_sync_at = now + timedelta(minutes=row.interval_minutes)
         else:
             row.last_failure_at, row.last_error = now, str(error)[:500]
@@ -179,8 +201,11 @@ async def run_claimed(source: JobSource, sync_id: uuid.UUID, http: Fetcher | Non
     logs: list[ScrapingLog] = []
     values: dict[str, object] = {"status": "failed"}
     error: FetchError | None = None
+    cursor: int | None = None
     try:
         adapter = build_adapter(source)
+        if adapter.needs_known:
+            adapter = build_adapter(source, await known_links(source))
         async with asyncio.timeout((RUN_LIMIT - timedelta(minutes=5)).total_seconds()):
             if http is None:
                 async with Fetcher(get_settings().user_agent) as own:
@@ -188,7 +213,9 @@ async def run_claimed(source: JobSource, sync_id: uuid.UUID, http: Fetcher | Non
             else:
                 result = await adapter.fetch_jobs(http)
             items, rejected = prepare(adapter, result.jobs, started)
+            kept = await touch_links(source, result.unchanged_ids, started)
             counts, failed = await store(source, items, started)
+            cursor = result.cursor
             closed = 0
             for scope in sorted(result.complete_scopes) if not failed else []:
                 count, suspicious = await close_missing(source, scope, started)
@@ -201,10 +228,10 @@ async def run_claimed(source: JobSource, sync_id: uuid.UUID, http: Fetcher | Non
             logs.append(_log(source.id, sync_id, "error", "store_failed", f"{failed} ilan kaydedilemedi."))
         values = {
             "status": "partial" if result.problems or failed else "succeeded",
-            "fetched": len(result.jobs),
+            "fetched": len(result.jobs) + kept,
             "created": counts["created"],
             "updated": counts["updated"],
-            "unchanged": counts["unchanged"],
+            "unchanged": counts["unchanged"] + kept,
             "merged": counts["merged"],
             "rejected": sum(rejected.values()) + failed,
             "deactivated": closed,
@@ -219,7 +246,7 @@ async def run_claimed(source: JobSource, sync_id: uuid.UUID, http: Fetcher | Non
     if error is not None:
         values = {"status": "failed", "error": str(error)[:500]}
         logs.append(_log(source.id, sync_id, "error", error.code, str(error)))
-    await _finish(source, sync_id, values, logs, error)
+    await _finish(source, sync_id, values, logs, error, cursor)
     logger.info("eşitleme bitti source=%s %s", source.code, {k: v for k, v in values.items() if k != "error"})
     return str(values["status"])
 
@@ -281,8 +308,23 @@ async def push_jobs(code: str, raws: list[RawJob], started_at: datetime, complet
 
 
 async def cleanup() -> None:
-    """Eski kayıtları siler. İlanlar, kullanıcı başvuruları onlara bağlı olabileceği için silinmez."""
+    """Eski kayıtları ve uzun süre önce kapanan ilanları siler.
+
+    Favori ve başvurular RoTam API'sindeki kopyaya bağlıdır; o kopya orada korunur. Yöneticinin gizlediği veya sildiği
+    ilan, kaynaktan yeniden gelmesin diye burada kalır.
+    """
     now, settings = utcnow(), get_settings()
     async with get_sessionmaker()() as session, session.begin():
+        await lock_writes(session)
+        child = aliased(Job)
+        await session.execute(
+            delete(Job).where(
+                Job.is_active.is_(False),
+                Job.is_hidden.is_(False),
+                Job.deleted_at.is_(None),
+                Job.last_seen_at < now - timedelta(days=settings.closed_retention_days),
+                ~select(child.id).where(child.merged_into_id == Job.id).exists(),
+            )
+        )
         await session.execute(delete(ScrapingLog).where(ScrapingLog.created_at < now - timedelta(days=settings.log_retention_days)))
         await session.execute(delete(SourceSyncHistory).where(SourceSyncHistory.started_at < now - timedelta(days=settings.history_retention_days)))

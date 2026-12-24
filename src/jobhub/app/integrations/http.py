@@ -15,7 +15,8 @@ from app.utils.text import is_allowed_url
 
 MAX_RESPONSE_BYTES = 12 * 1024 * 1024
 RETRY_STATUSES = {429, 500, 502, 503, 504}
-_CHALLENGE = re.compile(r"cf-turnstile|g-recaptcha|hcaptcha|just a moment\.\.\.|verify you are human|attention required!", re.I)
+# "g-recaptcha-response" açık bir sayfadaki iletişim formunun alanıdır; sayfanın kendisi doğrulama istemez.
+_CHALLENGE = re.compile(r"cf-turnstile|g-recaptcha(?!-response)|hcaptcha|just a moment\.\.\.|verify you are human|attention required!", re.I)
 
 
 class FetchError(Exception):
@@ -171,13 +172,13 @@ class Fetcher:
         except ValueError as exc:
             raise FetchError("invalid_payload", "Kaynak geçerli JSON döndürmedi.") from exc
 
-    async def crawl(self, url: str) -> str:
-        """HTML ve RSS sayfaları: önce robots.txt, sonra bot doğrulama sayfası denetimi."""
+    async def crawl(self, url: str, form: dict[str, str] | None = None) -> str:
+        """HTML ve RSS sayfaları: önce robots.txt, sonra bot doğrulama sayfası denetimi. form verilirse arama formu gönderilir."""
         parts = urlsplit(url)
         origin = f"https://{(parts.hostname or '').lower()}"
         if origin not in self._robots:
             try:
-                content = (await self.request("GET", origin + "/robots.txt", retries=1)).text
+                content = (await self.request("GET", origin + "/robots.txt")).text
             except FetchError as exc:
                 if exc.code != "not_found":
                     raise FetchError("robots_unavailable", "robots.txt okunamadığı için kaynak atlandı.") from exc
@@ -186,7 +187,8 @@ class Fetcher:
         rules = self._robots[origin]
         if not rules.allows((parts.path or "/") + (f"?{parts.query}" if parts.query else "")):
             raise FetchError("robots_denied", "robots.txt bu adresin otomatik okunmasına izin vermiyor.")
-        text = (await self.request("GET", url, delay=max(1.0, rules.delay))).text
+        method = "GET" if form is None else "POST"
+        text = (await self.request(method, url, delay=max(1.0, rules.delay), data=form)).text
         if len(text) < 60_000 and _CHALLENGE.search(text):
             raise FetchError("bot_protection", "Sayfa bot doğrulaması istiyor; aşılmaya çalışılmaz.")
         return text

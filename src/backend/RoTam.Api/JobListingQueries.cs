@@ -72,7 +72,7 @@ public static class JobListingQueries
             newToday = await open.CountAsync(j => j.FirstSeenAt >= today, ct),
             publicJobs = await db.PublicJobs.CountAsync(j => j.IsActive && !j.IsHidden && j.ApplicationDeadline > now, ct),
             categories = JobCategories.Private.Where(c => categories.ContainsKey(c.Code)).Select(c => new { c.Code, c.Name, count = categories[c.Code] }).OrderByDescending(c => c.count),
-            companies = (await open.Where(j => j.InTurkey && j.Company != "Şirket belirtilmedi").GroupBy(j => j.Company)
+            companies = (await open.Where(j => j.InTurkey && j.Company != JobQueries.UnknownCompany).GroupBy(j => j.Company)
                 .Select(g => new { Name = g.Key, LogoUrl = g.Max(j => j.CompanyLogoUrl), Count = g.Count() }).OrderByDescending(g => g.Count).ThenBy(g => g.Name).Take(8).ToListAsync(ct)),
             sources = primary.Select(p => new { names[p.Key].Code, names[p.Key].Name, count = p.Count }).OrderByDescending(p => p.count),
             popularSearches = (await TopTerms(db, 30, 3, 8, ct)).Select(t => t.Term)

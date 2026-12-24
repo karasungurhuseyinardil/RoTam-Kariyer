@@ -169,16 +169,21 @@ async def touch_unchanged(session: AsyncSession, source: JobSource, items: Seque
         known[external_id] = digest
     same = {item.external_id for item, digest in items if known.get(item.external_id) == digest}
     if same:
-        job_ids = (
-            await session.scalars(
-                update(JobSourceLink)
-                .where(JobSourceLink.source_id == source.id, JobSourceLink.external_id.in_(same))
-                .values(last_seen_at=now)
-                .returning(JobSourceLink.job_id)
-            )
-        ).all()
-        await session.execute(update(Job).where(Job.id.in_(set(job_ids))).values(last_seen_at=now))
+        await touch_seen(session, source, same, now)
     return same
+
+
+async def touch_seen(session: AsyncSession, source: JobSource, external_ids: set[str], now: datetime) -> int:
+    job_ids = (
+        await session.scalars(
+            update(JobSourceLink)
+            .where(JobSourceLink.source_id == source.id, JobSourceLink.is_active, JobSourceLink.external_id.in_(external_ids))
+            .values(last_seen_at=now)
+            .returning(JobSourceLink.job_id)
+        )
+    ).all()
+    await session.execute(update(Job).where(Job.id.in_(set(job_ids))).values(last_seen_at=now))
+    return len(job_ids)
 
 
 async def save_job(session: AsyncSession, source: JobSource, item: NormalizedJob, digest: str, now: datetime) -> str:

@@ -38,6 +38,8 @@ class RawJob(BaseModel):
     sector: str | None = None
     category_hint: str | None = None
     published_at: datetime | None = None
+    # Kaynak kesin tarih vermiyor, yaklaşık aralık biliniyor. İlk atanan tarih korunur, değişiklik sayılmaz.
+    published_estimated: bool = False
     expires_at: datetime | None = None
     scope: str = ""
 

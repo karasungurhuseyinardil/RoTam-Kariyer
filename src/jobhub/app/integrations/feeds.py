@@ -7,7 +7,6 @@ from typing import Any, ClassVar
 from urllib.parse import urljoin, urlsplit
 from xml.etree.ElementTree import Element, ParseError  # noqa: S405 - yalnızca tür; ayrıştırma defusedxml ile yapılır
 
-from bs4 import BeautifulSoup
 from defusedxml import DefusedXmlException
 from defusedxml.ElementTree import fromstring
 
@@ -18,9 +17,10 @@ from app.schemas.job import RawJob
 from app.utils.text import is_allowed_url, plain_text
 
 MAX_LINKED_PAGES = 60
+_JSON_LD = re.compile(r"""<script\b[^>]*\btype\s*=\s*["']?application/ld\+json\b[^>]*>(.*?)</script""", re.I | re.S)
 
 
-def _types(node: dict[str, Any]) -> list[str]:
+def node_types(node: dict[str, Any]) -> list[str]:
     return [t for t in as_list(node.get("@type")) if isinstance(t, str)]
 
 
@@ -39,9 +39,9 @@ def walk_json_ld(value: Any, depth: int = 0) -> Iterator[dict[str, Any]]:
 
 def json_ld_nodes(page: str) -> list[dict[str, Any]]:
     nodes = []
-    for script in BeautifulSoup(page, "html.parser").find_all("script", type="application/ld+json"):
+    for script in _JSON_LD.findall(page):
         try:
-            nodes += walk_json_ld(json.loads(script.string or "", strict=False))
+            nodes += walk_json_ld(json.loads(script, strict=False))
         except ValueError:
             continue
     return nodes
@@ -170,18 +170,18 @@ class CareerPageAdapter(JobSourceAdapter):
         company = self.source.config.get("company")
         for start in self.source.config["urls"]:
             nodes = json_ld_nodes(await http.crawl(start))
-            postings = [(n, start) for n in nodes if "JobPosting" in _types(n)]
+            postings = [(n, start) for n in nodes if "JobPosting" in node_types(n)]
             linked = dict.fromkeys(
                 urljoin(start, u)
                 for n in nodes
-                if "ListItem" in _types(n)
+                if "ListItem" in node_types(n)
                 for u in [text_of(n, "url") or text_of(n.get("item"), "url", "@id") or (n["item"] if isinstance(n.get("item"), str) else None)]
                 if u
             )
             complete = len(linked) <= MAX_LINKED_PAGES
             for url in [u for u in linked if is_allowed_url(u, self.source.allowed_hosts) and u != start][:MAX_LINKED_PAGES]:
                 try:
-                    postings += [(n, url) for n in json_ld_nodes(await http.crawl(url)) if "JobPosting" in _types(n)]
+                    postings += [(n, url) for n in json_ld_nodes(await http.crawl(url)) if "JobPosting" in node_types(n)]
                 except FetchError as exc:
                     result.problems.append(exc)
                     complete = complete and exc.code == "not_found"
@@ -236,20 +236,20 @@ class RssAdapter(JobSourceAdapter):
 
 
 class PartnerFeedAdapter(JobSourceAdapter):
-    """Yazılı izin gerektiren platformların ortak davranışı.
+    """Koşulları otomatik toplamaya veya yeniden yayıma izin vermeyen platformlar. Gerekçeler Aralık 2026'da okundu.
 
-    İzin alınana kadar kaynak kapalıdır ve hiçbir istek gönderilmez. Platform bir besleme adresi verdiğinde
+    Yazılı izin alınana kadar kaynak kapalıdır ve hiçbir istek gönderilmez. Platform bir besleme adresi verdiğinde
     JOBHUB_PARTNER_<KOD>_FEED_URL (ve gerekiyorsa _FEED_TOKEN) girmek yeterlidir; schema.org JobPosting JSON'u ve
     Indeed biçimli XML desteklenir.
     """
 
-    note: ClassVar[str] = "Herkese açık ilan API'si bulunmuyor."
-    alternative: ClassVar[str] = "Platformla veri ortaklığı kurup ilan beslemesi (XML/JSON) isteyin."
+    note: ClassVar[str]
+    alternative: ClassVar[str] = "Aynı şirketin ilanı kendi kariyer sayfasından veya izin veren başka bir kaynaktan alınır."
 
     def get_source_status(self) -> SourceStatus:
         url = partner_setting(self.source.code, "FEED_URL")
         if not url:
-            return SourceStatus("pending_access", self.note, self.alternative)
+            return SourceStatus("blocked_by_terms", self.note, self.alternative)
         if not is_allowed_url(url, [(urlsplit(url).hostname or "").lower()]):
             return SourceStatus("not_configured", "Besleme adresi geçerli bir HTTPS adresi değil.", self.alternative)
         return SourceStatus("active", "İş ortağı beslemesi yapılandırıldı.")
@@ -273,60 +273,60 @@ class PartnerFeedAdapter(JobSourceAdapter):
             data = json.loads(content)
         except ValueError as exc:
             raise FetchError("invalid_payload", "Besleme JSON veya XML değil.") from exc
-        nodes = [n for n in walk_json_ld(data) if "JobPosting" in _types(n)]
+        nodes = [n for n in walk_json_ld(data) if "JobPosting" in node_types(n)]
         return [j for j in (parse_job_posting(n, None, None) for n in nodes) if j]
 
 
 class KariyerNetAdapter(PartnerFeedAdapter):
     kind: ClassVar[str] = "kariyer_net"
-    alternative: ClassVar[str] = "Kariyer.net kurumsal satış ekibinden iş ortağı ilan beslemesi isteyin."
+    note: ClassVar[str] = (
+        "Genel koşullar içeriğin başka sitede yayımlanmasını ve habersiz bağlantı verilmesini yasaklıyor; yalnızca kişisel kullanıma izin var."
+    )
 
 
 class LinkedInAdapter(PartnerFeedAdapter):
     kind: ClassVar[str] = "linkedin"
-    note: ClassVar[str] = "LinkedIn, açık izni olmadan otomatik erişimi yasaklıyor (robots.txt ve kullanıcı sözleşmesi)."
-    alternative: ClassVar[str] = "LinkedIn Talent Solutions iş ortaklığına başvurun veya kullanıcıyı LinkedIn aramasına yönlendirin."
+    note: ClassVar[str] = "robots.txt bütün sayfaları kapatıyor; açık izin olmadan otomatik erişim yasak."
 
 
 class IndeedAdapter(PartnerFeedAdapter):
     kind: ClassVar[str] = "indeed"
-    note: ClassVar[str] = "Yeni yayıncılara açık ilan arama API'si bulunmuyor."
-    alternative: ClassVar[str] = "Indeed iş ortağı ekibinden yayıncı beslemesi isteyin."
+    note: ClassVar[str] = "Arama sayfası otomatik isteği reddediyor (HTTP 403); koşullar kazıyarak veri tabanı oluşturmayı yasaklıyor."
 
 
 class ElemanNetAdapter(PartnerFeedAdapter):
     kind: ClassVar[str] = "eleman_net"
+    note: ClassVar[str] = "Kullanım koşulları ilanların kopyalanmasını, saklanmasını ve yeniden yayımlanmasını yazılı izne bağlıyor."
 
 
 class SecretCVAdapter(PartnerFeedAdapter):
     kind: ClassVar[str] = "secretcv"
+    note: ClassVar[str] = "Kullanım koşulları yalnızca kişisel kullanıma izin veriyor, ticari kullanımı yasaklıyor."
 
 
 class YenibirisAdapter(PartnerFeedAdapter):
     kind: ClassVar[str] = "yenibiris"
+    note: ClassVar[str] = "Kullanım koşulları içeriğin izinsiz olarak başka yerde yayımlanmasını yasaklıyor."
 
 
 class IsinOlsunAdapter(PartnerFeedAdapter):
     kind: ClassVar[str] = "isin_olsun"
-    alternative: ClassVar[str] = "İşin Olsun ile Kariyer.net üzerinden ortak besleme görüşmesi yapın."
+    note: ClassVar[str] = "Üyelik sözleşmesi içeriğin yazılı izin olmadan kopyalanmasını ve dağıtılmasını yasaklıyor (Kariyer.net şirketi)."
 
 
 class YouthallAdapter(PartnerFeedAdapter):
     kind: ClassVar[str] = "youthall"
+    note: ClassVar[str] = "Kullanım koşulları bot ve kazıyıcıyla veri toplanmasını açıkça yasaklıyor."
 
 
 class TechcareerAdapter(PartnerFeedAdapter):
     kind: ClassVar[str] = "techcareer"
+    note: ClassVar[str] = "İlanlar Kariyer.net envanterinden geliyor; Kariyer.net koşulları yeniden yayımı yasaklıyor."
 
 
 class WellfoundAdapter(PartnerFeedAdapter):
     kind: ClassVar[str] = "wellfound"
-
-
-class IskurAdapter(PartnerFeedAdapter):
-    kind: ClassVar[str] = "iskur"
-    note: ClassVar[str] = "İŞKUR ilan servisi kurumlar arası protokol gerektiriyor."
-    alternative: ClassVar[str] = "İŞKUR Genel Müdürlüğü'ne veri paylaşımı protokolü için yazılı başvuru yapın."
+    note: ClassVar[str] = "Sayfalar bot doğrulaması kullanıyor; koşullar kazımayı yasaklıyor."
 
 
 class PushAdapter(JobSourceAdapter):

@@ -236,6 +236,11 @@ async def test_bot_check_pages_are_not_bypassed():
     assert error.value.code == "bot_protection"
 
 
+async def test_page_with_a_contact_form_is_not_a_bot_check():
+    async with fetcher({"https://acme.com/jobs": "İlan metni <script>$('#g-recaptcha-response').val()</script>"}) as http:
+        assert "İlan metni" in await http.crawl("https://acme.com/jobs")
+
+
 async def test_unreadable_robots_means_no_crawl():
     async with fetcher({"https://k.com/robots.txt": 503}) as http:
         with pytest.raises(FetchError) as error:

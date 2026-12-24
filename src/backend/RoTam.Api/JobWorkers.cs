@@ -97,6 +97,12 @@ public sealed class JobMaintenance(CareerDbContext db)
         await db.SearchStats.Where(s => s.Day < statCutoff).ExecuteDeleteAsync(ct);
         await db.JobAlerts.Where(a => a.CreatedAt < alertCutoff && !db.Jobs.Any(j => j.Id == a.JobId && j.IsActive)).ExecuteDeleteAsync(ct);
         await db.JobSubmissions.Where(x => x.Status != SubmissionStatus.Pending && x.ReviewedAt < now.AddDays(-30)).ExecuteDeleteAsync(ct);
+        // Kapanalı bir ayı geçen hub ilanları veritabanını doldurmasın. Favoriye veya başvuruya eklenen ilan silinmez.
+        var closedCutoff = now.AddDays(-JobQueries.ClosedRetentionDays);
+        await db.Jobs.Where(j => !j.IsActive && !j.IsHidden && !j.IsDeleted && j.HubJobId != null && j.LastVerifiedAt < closedCutoff
+                && db.JobSources.Any(s => s.Id == j.SourceId && s.HubManaged)
+                && !db.JobReferences.Any(r => r.PrivateJobId == j.Id) && !db.Jobs.Any(m => m.MergedIntoId == j.Id))
+            .ExecuteDeleteAsync(ct);
         var expiredSubs = await db.Subscriptions
             .Where(s => (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled) && s.EndDate <= now)
             .ToListAsync(ct);

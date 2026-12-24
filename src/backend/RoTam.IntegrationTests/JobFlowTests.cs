@@ -79,6 +79,21 @@ public sealed class JobFlowTests(TestApp app) : IAsyncLifetime
     }
 
     [DbFact]
+    public async Task MaintenanceDropsLongClosedHubJobsButKeepsFavourites()
+    {
+        await app.Use(db => db.JobSources.Where(s => s.Code == "lever-tr").ExecuteUpdateAsync(s => s.SetProperty(x => x.HubManaged, true)));
+        Task<Guid> Add(string title, int days, bool hub = true) => app.AddJob(j =>
+        { j.Title = title; j.HubJobId = hub ? Guid.NewGuid() : null; j.LastVerifiedAt = DateTime.UtcNow.AddDays(-days); });
+        var saved = await Add("Favori", 40);
+        foreach (var (title, days, hub) in new[] { ("Eski", 40, true), ("Yeni kapanan", 5, true), ("Servisten önceki", 40, false) }) await Add(title, days, hub);
+        var (_, member) = await app.User(TestApp.Premium);
+        await TestApp.Json(await member.PostAsJsonAsync("/api/v1/me/saved-jobs", new { kind = "Private", jobId = saved }), HttpStatusCode.Created);
+        await app.Use(db => db.Jobs.ExecuteUpdateAsync(s => s.SetProperty(j => j.IsActive, false)));
+        await app.Service<JobMaintenance>(m => m.Run(default));
+        Assert.Equal(["Favori", "Servisten önceki", "Yeni kapanan"], await app.Use(db => db.Jobs.OrderBy(j => j.Title).Select(j => j.Title).ToListAsync()));
+    }
+
+    [DbFact]
     public async Task FavouriteLimitComesFromThePlan()
     {
         await app.Use(db => db.Features.Where(f => f.PlanId == TestApp.Starter && f.Feature == "saved_jobs").ExecuteUpdateAsync(s => s.SetProperty(f => f.MonthlyQuota, 1)));
@@ -235,6 +250,7 @@ public sealed class JobFlowTests(TestApp app) : IAsyncLifetime
         await TestApp.Json(await member.PostAsJsonAsync("/api/v1/me/saved-searches", Search("Daily")), HttpStatusCode.Created);
         await app.AddJob(j => j.Title = "Yeni ilan başlığı");
         await app.AddJob(j => { j.Location = "Ankara"; j.City = "Ankara"; });
+        await app.AddJob(j => { j.Title = "Yeni kaynağın eski ilanı"; j.PublishedAt = DateTime.UtcNow.AddDays(-15); });
         app.Mail.Fail = true;
         await app.Service<JobAlertWorker>(w => w.Run(default));
         Assert.Empty(app.Mail.Sent);

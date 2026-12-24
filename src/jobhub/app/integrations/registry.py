@@ -1,7 +1,9 @@
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
-from app.integrations import ats, feeds, open_apis
+from app.integrations import ats, feeds, open_apis, scrapers
 from app.integrations.base import JobSourceAdapter, SourceConfig
 from app.models import JobSource
 
@@ -31,7 +33,11 @@ ADAPTERS: dict[str, type[JobSourceAdapter]] = {
         feeds.YouthallAdapter,
         feeds.TechcareerAdapter,
         feeds.WellfoundAdapter,
-        feeds.IskurAdapter,
+        scrapers.IskurScraper,
+        scrapers.YirmiDortSaatteIsScraper,
+        scrapers.KocKariyerimScraper,
+        scrapers.HrPeakScraper,
+        scrapers.BaykarScraper,
         feeds.PushAdapter,
     )
 }
@@ -39,8 +45,8 @@ ADAPTERS: dict[str, type[JobSourceAdapter]] = {
 CUSTOM_KINDS = ("career_page", "rss", "push")
 
 
-def build_adapter(source: JobSource) -> JobSourceAdapter:
-    return ADAPTERS[source.adapter](SourceConfig(source.code, source.allowed_hosts, source.config))
+def build_adapter(source: JobSource, known: Mapping[str, datetime] | None = None) -> JobSourceAdapter:
+    return ADAPTERS[source.adapter](SourceConfig(source.code, source.allowed_hosts, source.config, source.cursor, known or {}))
 
 
 @dataclass(frozen=True)
@@ -52,6 +58,7 @@ class SeedSource:
     priority: int
     enabled: bool = True
     interval_minutes: int = 480
+    stale_after_days: int = 14
     config: dict[str, Any] = field(default_factory=dict)
 
 
@@ -108,7 +115,7 @@ SEEDS = [
         "greenhouse",
         ["job-boards.greenhouse.io"],
         90,
-        config={"companies": {"rollic": "Rollic", "bybit": "Bybit", "binance": "Binance", "okx": "OKX", "tripledotstudios": "Tripledot Studios"}},
+        config={"companies": {"rollic": "Rollic", "bybit": "Bybit", "binance": "Binance", "okx": "OKX", "tripledotstudios": "Tripledot Studios", "wpp": "WPP"}},
     ),
     SeedSource(
         "ashby-tr",
@@ -116,7 +123,16 @@ SEEDS = [
         "ashby",
         ["jobs.ashbyhq.com"],
         90,
-        config={"companies": {"voodoo": "Voodoo", "circlegames": "Circle Games", "agavegames": "Agave Games", "fal-ai": "fal"}},
+        config={
+            "companies": {
+                "voodoo": "Voodoo",
+                "circlegames": "Circle Games",
+                "agavegames": "Agave Games",
+                "fal-ai": "fal",
+                "biggergames": "Bigger Games",
+                "codeway": "Codeway",
+            }
+        },
     ),
     SeedSource(
         "workable-tr",
@@ -137,7 +153,7 @@ SEEDS = [
             }
         },
     ),
-    SeedSource("recruitee-tr", "Şirket kariyer sayfaları (Recruitee)", "recruitee", ["*.recruitee.com"], 90, enabled=False, config={"companies": {}}),
+    SeedSource("recruitee-tr", "Şirket kariyer sayfaları (Recruitee)", "recruitee", ["*.recruitee.com"], 90, config={"companies": {"parasut": "Paraşüt"}}),
     SeedSource("jooble-tr", "Jooble Türkiye", "jooble", ["tr.jooble.org"], 40),
     SeedSource("jobicy", "Jobicy Uzaktan İlanlar", "jobicy", ["jobicy.com"], 50),
     SeedSource("himalayas", "Himalayas Teknoloji İlanları", "himalayas", ["himalayas.app"], 50),
@@ -160,5 +176,33 @@ SEEDS = [
     SeedSource("youthall", "Youthall", "youthall", ["www.youthall.com"], 60, enabled=False),
     SeedSource("techcareer", "Techcareer", "techcareer", ["www.techcareer.net"], 60, enabled=False),
     SeedSource("wellfound", "Wellfound", "wellfound", ["wellfound.com"], 50, enabled=False),
-    SeedSource("iskur", "İŞKUR", "iskur", ["www.iskur.gov.tr", "esube.iskur.gov.tr"], 80, enabled=False),
+    SeedSource(
+        "iskur",
+        "İŞKUR",
+        "iskur",
+        ["esube.iskur.gov.tr"],
+        30,
+        interval_minutes=360,
+        stale_after_days=6,
+        config={"fresh_pages": 25, "archive_pages": 125},
+    ),
+    SeedSource("24saatteis", "24 Saatte İş", "24saatteis", ["www.24saatteis.com"], 65, interval_minutes=180),
+    SeedSource("koc-kariyerim", "Koç Kariyerim", "koc_kariyerim", ["www.kockariyerim.com"], 90),
+    SeedSource(
+        "hrpeak-tr",
+        "Şirket kariyer sayfaları (HRPeak)",
+        "hrpeak",
+        ["kariyer.roketsan.com.tr", "kariyer.bim.com.tr", "*.hrpeak.com"],
+        90,
+        config={
+            "companies": {
+                "medipol.hrpeak.com": "Medipol Eğitim ve Sağlık Grubu",
+                "kariyer.roketsan.com.tr": "Roketsan",
+                "kariyer.bim.com.tr": "BİM",
+                "tei.hrpeak.com": "TEI - TUSAŞ Motor Sanayii",
+                "onurmarket.hrpeak.com": "Onur Market",
+            }
+        },
+    ),
+    SeedSource("baykar", "Baykar Kariyer", "baykar", ["kariyer.baykartech.com"], 90),
 ]

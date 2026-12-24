@@ -65,6 +65,8 @@ class JobSource(Base):
     # Aynı ilan birden fazla kaynaktaysa içerik, önceliği en yüksek kaynaktan alınır.
     priority: Mapped[int] = mapped_column(default=50)
     stale_after_days: Mapped[int] = mapped_column(default=14)
+    # Bölüm bölüm okunan kaynaklarda kalınan yer (bkz. SourceConfig.cursor).
+    cursor: Mapped[int] = mapped_column(default=0, server_default="0")
     next_sync_at: Mapped[datetime | None]
     running_since: Mapped[datetime | None]
     last_success_at: Mapped[datetime | None]

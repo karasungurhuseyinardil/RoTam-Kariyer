@@ -145,6 +145,9 @@ async def test_source_settings_are_validated(api):
     assert (await api("PATCH", "/sources/lever-tr", {"config": {"companies": {"../x": "X"}}})).status_code == 422
     assert (await api("PATCH", "/sources/lever-tr", {"config": {"token": "x"}})).status_code == 422
     assert (await api("PATCH", "/sources/lever-tr", {"config": {"companies": {"acme": "Acme"}}, "intervalMinutes": 60})).json()["intervalMinutes"] == 60
+    assert (await api("PATCH", "/sources/iskur", {"config": {"fresh_pages": 0}})).status_code == 422
+    assert (await api("PATCH", "/sources/iskur", {"config": {"fresh_pages": 30, "archive_pages": 90}})).status_code == 200
+    assert (await api("PATCH", "/sources/hrpeak-tr", {"config": {"companies": {"tei.hrpeak.com": "TEI"}}})).status_code == 200
     bad = {"code": "k", "name": "Kariyer", "adapter": "career_page", "allowedHosts": ["k.com"], "config": {"urls": ["https://baska.com/"]}}
     assert (await api("POST", "/sources", bad)).status_code == 422
     assert (await api("POST", "/sources", {**bad, "allowedHosts": ["localhost"]})).status_code == 422
@@ -243,3 +246,14 @@ async def test_disabling_a_source_closes_only_its_own_jobs(api):
     assert (await api("PATCH", "/sources/isveren", {"isEnabled": True})).status_code == 200
     assert (await push(api, [item(2, title="Muhasebe Uzmanı")])).status_code == 200
     assert (await api("GET", "/stats")).json()["activeJobs"] == 2
+
+
+async def test_cleanup_drops_only_long_closed_jobs(api, db):
+    await push(api, [item(i, title=t) for i, t in enumerate(("Açık", "Yeni kapanan", "Eski kapanan", "Gizlenen"), 1)])
+    await db.execute(text("UPDATE jobhub.jobs SET last_seen_at = now() - interval '40 days' WHERE title <> 'Yeni kapanan'"))
+    await db.execute(text("UPDATE jobhub.jobs SET is_active = false WHERE title <> 'Açık'"))
+    await db.execute(text("UPDATE jobhub.jobs SET is_hidden = true WHERE title = 'Gizlenen'"))
+    await db.commit()
+    await sync.cleanup()
+    assert set(await db.scalars(select(Job.title))) == {"Açık", "Yeni kapanan", "Gizlenen"}
+    assert await db.scalar(select(func.count()).select_from(JobSourceLink)) == 3

@@ -80,7 +80,7 @@ public sealed class MatchService(CareerDbContext db, IAiProvider provider, AiGat
         var weights = await db.MatchingConfigurations.AsNoTracking().SingleAsync(x => x.Id == 1, ct);
         var now = DateTime.UtcNow;
         // Geniş havuz puanlanır, yalnızca en uygun 200 ilan saklanır.
-        var pool = await db.OpenJobs(now).OrderByDescending(j => j.InTurkey).ThenByDescending(j => j.PublishedAt).ThenBy(j => j.Id).Take(CandidatePool).ToListAsync(ct);
+        var pool = await db.OpenJobs(now).BestFirst().Take(CandidatePool).ToListAsync(ct);
         var jobs = pool.Select(j => (Job: j, Result: HybridMatcher.Evaluate(profile, j, weights)))
             .OrderByDescending(x => x.Result.Score * Math.Min(1, x.Result.Coverage / 40)).ThenByDescending(x => x.Job.PublishedAt).Take(200).Select(x => x.Job).ToList();
         var vectors = new Dictionary<Guid, double>();

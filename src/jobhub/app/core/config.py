@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     jooble_api_key: SecretStr | None = None
     log_level: str = "INFO"
     log_retention_days: int = Field(default=30, ge=1, le=365)
+    closed_retention_days: int = Field(default=30, ge=7, le=730)
     history_retention_days: int = Field(default=90, ge=7, le=730)
 
     @field_validator("service_key")
