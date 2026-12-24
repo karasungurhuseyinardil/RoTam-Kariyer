@@ -14,8 +14,8 @@ public sealed class AiProviderException() : Exception("AI sağlayıcısı geçer
 public static class AiPrivacy
 {
     public static string Redact(string text) => Regex.Replace(
-        Regex.Replace(text, @"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[eposta]", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(200)),
-        @"(?<![\p{L}\d])(?:\+?\d[\d ()-]{8,}\d)(?![\p{L}\d])", "[numara]", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(200));
+        Regex.Replace(text, @"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[eposta]", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)),
+        @"(?<![\p{L}\d])(?:\+?\d[\d ()-]{8,}\d)(?![\p{L}\d])", "[numara]", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 }
 
 // Sağlayıcı seçimi DI üzerinden yapılır. Yapılandırılmadığında hiçbir dış çağrı yapılmaz.

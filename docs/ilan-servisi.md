@@ -59,14 +59,16 @@ Yönetim panelinde **Paket & Fiyatlar > Özellik ve sınırları düzenle** ekra
 
 ## Yayına alma
 
-1. API'yi yeni sürümle yayınlayın. Migration mevcut verileri korur; servis bağlanana kadar davranış değişmez.
-2. İlan servisini aynı bölgede `src/jobhub/Dockerfile` ile yayınlayın. Ortam değişkenleri: `src/jobhub/.env.example`. Konteyner açılışta kendi migration'ını uygular.
-3. API'de `JobHub__BaseUrl` ve `JobHub__ServiceKey` değerlerini tanımlayın. API'deki mevcut ilanlar kimlik ve bağlantılarıyla eşleştirilir, favoriler korunur.
-4. **Entegrasyon Durumları** ekranını kontrol edin.
+Canlıda ilan servisi API ile aynı konteynerde çalışır; ikinci bir Render servisi ve ücretli plan gerekmez. `render.yaml` içindeki `JobHub__Embedded=true` bunu açar, süreci `src/backend/start.sh` başlatır:
 
-Geri dönmek için `JobHub__BaseUrl` değerini silmek yeterlidir.
+- Servis yalnızca `127.0.0.1:8099` adresini dinler, dışarıdan erişilemez. Ortak anahtar her açılışta rastgele üretilir.
+- Veritabanı adresi `ConnectionStrings__Career`, Jooble anahtarı `Providers__Jooble__ApiKey` değerinden alınır. Veritabanı adresi `postgresql://` ile başlamalıdır.
+- İlan servisi durursa API ve eldeki ilanlar çalışmayı sürdürür; servis 60 saniye sonra yeniden başlatılır.
+- Render ücretsiz planının sınırlarıyla (512 MB bellek, 0,15 CPU) denendi: iki süreç birlikte en çok 251 MB kullandı, ilk toplama yaklaşık yedi dakika sürdü.
 
-Render ücretsiz planında bütün servisler ayda toplam 750 saat kullanır. API sürekli açık tutulduğundan ikinci bir sürekli servis bu sınırı aşar. İlan servisi için ücretli plan veya başka bir sunucu gerekir. API servisi beş dakikada bir çağırdığı için servis uykuda kalmaz; açıldığında zamanı gelen kaynakları hemen eşitler.
+API'deki mevcut ilanlar kimlik ve bağlantılarıyla eşleştirilir, favoriler korunur. Yayından sonra **Entegrasyon Durumları** ekranını kontrol edin. Geri dönmek için `JobHub__Embedded` değerini `false` yapmak yeterlidir.
+
+Servisi ayrı bir sunucuda çalıştırmak için `src/jobhub/Dockerfile` kullanılır; API'de `JobHub__BaseUrl` ve `JobHub__ServiceKey` tanımlanır. Bu durumda gömülü servis başlamaz.
 
 ## Test
 

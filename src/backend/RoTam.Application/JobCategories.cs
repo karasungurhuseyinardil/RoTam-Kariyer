@@ -11,8 +11,9 @@ public sealed record JobCategory(string Code, string Name, Regex Pattern);
 public static class JobCategories
 {
     private static JobCategory Define(string code, string name, params string[] keywords) =>
+        // Desenler doğrusaldır; süre sınırı işlemcisi kısıtlı sunucuda (Render ücretsiz plan) duraklamalara takılmayacak kadar geniştir.
         new(code, name, new Regex(@"\b(?:" + string.Join('|', keywords) + ")", RegexOptions.Compiled | RegexOptions.CultureInvariant,
-            TimeSpan.FromMilliseconds(200)));
+            TimeSpan.FromSeconds(5)));
 
     public static readonly IReadOnlyList<JobCategory> Private =
     [
@@ -98,8 +99,8 @@ public static class TurkishPlaces
         "Tunceli", "Uşak", "Van", "Yalova", "Yozgat", "Zonguldak"
     ];
     private static readonly (string Name, Regex Pattern)[] Lookup = Provinces
-        .Select(p => (p, new Regex(@"\b" + JobCategories.Fold(p) + @"\b", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(200)))).ToArray();
-    private static readonly Regex Turkey = new(@"\b(?:turkiye|turkey|istanbul|ankara|izmir)\b", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(200));
+        .Select(p => (p, new Regex(@"\b" + JobCategories.Fold(p) + @"\b", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)))).ToArray();
+    private static readonly Regex Turkey = new(@"\b(?:turkiye|turkey|istanbul|ankara|izmir)\b", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
 
     public static string? FindProvince(string text)
     {

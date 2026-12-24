@@ -14,7 +14,7 @@ Harici servisler (SMTP, ClamAV, OpenAI uyumlu AI sağlayıcısı, Meta WhatsApp,
 ## Yapı
 
 - `src/backend/RoTam.sln`: Çözüm dosyası (`Domain`, `Application`, `Infrastructure`, `Api`, `UnitTests`)
-- `src/jobhub`: Özel sektör ilanlarını toplayan ve birleştiren Python (FastAPI) servisi. İsteğe bağlıdır; bağlanmadığında API kendi kaynaklarıyla çalışır.
+- `src/jobhub`: Özel sektör ilanlarını toplayan ve birleştiren Python (FastAPI) servisi. Canlıda API ile aynı konteynerde çalışır; kapatıldığında API kendi kaynaklarına döner.
 - `src/web`: React, TypeScript, Vite ve Tailwind web istemcisi
 - `src/mobile`: Flutter Android & iOS mobil istemcisi
 - `compose.yml`: Yerel PostgreSQL 17 ve Redis 7 servisleri

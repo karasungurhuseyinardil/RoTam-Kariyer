@@ -46,31 +46,14 @@ services:
       # tools/kamu-ilan görevinin kamu ilanlarını göndermek için kullandığı gizli anahtar
       - key: Ingest__Key
         sync: false
-      # Python ilan servisinin adresi ve ortak anahtarı (docs/ilan-servisi.md). Boşsa API kendi ilan kaynaklarını kullanır.
-      - key: JobHub__BaseUrl
-        sync: false
-      - key: JobHub__ServiceKey
-        sync: false
+      # İlan servisi (src/jobhub) bu konteynerin içinde çalışır; ek servis ve ücret gerekmez (docs/ilan-servisi.md).
+      # "false" yapılırsa API kendi yerleşik ilan kaynaklarına döner.
+      - key: JobHub__Embedded
+        value: "true"
       - key: Jobs__Enabled
         value: "true"
       - key: Jobs__WorkerCount
         value: "2"
-
-  # İlan servisi. Ücretsiz planın ayda 750 saatini API zaten dolduruyor; açmadan önce ücretli plan seçin.
-  # - type: web
-  #   name: rotam-jobhub
-  #   runtime: docker
-  #   plan: starter
-  #   region: frankfurt
-  #   rootDir: src/jobhub
-  #   healthCheckPath: /health/ready
-  #   envVars:
-  #     - key: JOBHUB_DATABASE_URL   # ConnectionStrings__Career ile aynı veritabanı
-  #       sync: false
-  #     - key: JOBHUB_SERVICE_KEY    # JobHub__ServiceKey ile aynı değer
-  #       sync: false
-  #     - key: JOBHUB_JOOBLE_API_KEY
-  #       sync: false
 
   - type: web
     name: rotam-web

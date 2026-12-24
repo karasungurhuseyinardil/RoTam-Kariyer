@@ -13,8 +13,8 @@ namespace RoTam.Infrastructure;
 
 public static class FeedSanitizer
 {
-    private static readonly Regex HtmlTags = new("<.*?>", RegexOptions.Singleline | RegexOptions.Compiled, TimeSpan.FromMilliseconds(200));
-    private static readonly Regex MultiSpace = new(@"\s{2,}", RegexOptions.Compiled, TimeSpan.FromMilliseconds(200));
+    private static readonly Regex HtmlTags = new("<.*?>", RegexOptions.Singleline | RegexOptions.Compiled, TimeSpan.FromSeconds(5));
+    private static readonly Regex MultiSpace = new(@"\s{2,}", RegexOptions.Compiled, TimeSpan.FromSeconds(5));
 
     public static string PlainText(string? html, int maxLen = 12000)
     {
