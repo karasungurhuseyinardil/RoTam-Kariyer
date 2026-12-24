@@ -3,11 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { ArrowRight, Bookmark, CheckCircle2, ChevronRight, ClipboardList, CreditCard, LayoutDashboard, LogOut, Map, Receipt, Settings, Settings2, ShieldCheck, UserRound, Compass, Menu, X, GraduationCap, BriefcaseBusiness, FileText, Target, Sparkles, MessageCircle, Bell } from 'lucide-react'
+import { ArrowRight, Bookmark, CheckCircle2, ChevronRight, ClipboardList, CreditCard, LayoutDashboard, LogOut, Map, Receipt, BellRing, Settings, Settings2, ShieldCheck, UserRound, Compass, Menu, X, GraduationCap, BriefcaseBusiness, FileText, Target, Sparkles, MessageCircle, Bell } from 'lucide-react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { api, ApiError, type AccountSummary, type Plan, type Profile, type Subscription } from './api'
 import { useAuth, useMembership } from './auth'
 import { Brand, ThemeToggle } from './components'
+import { employmentTypes, workModels } from './features/jobs/filters'
 import type { Draft } from './intelligence-pages'
 
 async function getProfile() {
@@ -37,7 +38,8 @@ export function MemberLayout() {
     { to: '/panel/kpss', label: 'KPSS profilim', icon: GraduationCap },
     { to: '/panel/cv', label: 'CV ve analiz', icon: FileText },
     { to: '/panel/eslesmeler', label: 'İş eşleşmelerim', icon: Target },
-    { to: '/panel/kayitli-ilanlar', label: 'Kayıtlı ilanlar', icon: Bookmark },
+    { to: '/panel/kayitli-ilanlar', label: 'Favori ilanlar', icon: Bookmark },
+    { to: '/panel/kayitli-aramalar', label: 'Kayıtlı aramalar', icon: BellRing },
     { to: '/panel/basvurular', label: 'Başvurularım', icon: ClipboardList },
     { to: '/panel/gelisim', label: 'Yol haritası & Mülakat', icon: Map },
     { to: '/panel/ai', label: 'AI kariyer asistanı', icon: Sparkles },
@@ -107,6 +109,7 @@ const schema = z.object({
   university: z.string().max(4000), department: z.string().max(4000), graduationYear: optionalNumber,
   experienceMonths: optionalNumber, salaryExpectation: optionalNumber, careerGoal: z.string().max(4000),
   workPreference: z.string().max(4000), skills: z.string().max(4000), languages: z.string().max(4000), workHistory: z.string().max(4000), sectorExperience: z.string().max(4000),
+  occupation: z.string().max(4000), certifications: z.string().max(4000), employmentPreference: z.string().max(4000), preferredSectors: z.string().max(4000),
 }).superRefine((v, ctx) => {
   if (v.graduationYear && (!Number.isInteger(+v.graduationYear) || +v.graduationYear < 1950 || +v.graduationYear > new Date().getFullYear() + 10))
     ctx.addIssue({ code: 'custom', path: ['graduationYear'], message: 'Geçerli bir mezuniyet yılı girin.' })
@@ -115,7 +118,8 @@ const schema = z.object({
 })
 type ProfileForm = z.infer<typeof schema>
 const empty: ProfileForm = { fullName: '', city: '', phone: '', educationLevel: '', university: '', department: '',
-  graduationYear: '', experienceMonths: '', salaryExpectation: '', careerGoal: '', workPreference: '', skills: '', languages: '', workHistory: '', sectorExperience: '' }
+  graduationYear: '', experienceMonths: '', salaryExpectation: '', careerGoal: '', workPreference: '', skills: '', languages: '', workHistory: '', sectorExperience: '',
+  occupation: '', certifications: '', employmentPreference: '', preferredSectors: '' }
 function toForm(p: Profile | null): ProfileForm {
   if (!p) return empty
   return Object.fromEntries(Object.keys(empty).map(k => [k, String(p[k as keyof Profile] ?? '')])) as ProfileForm
@@ -143,26 +147,30 @@ export function ProfilePage() {
       for (const k of ['graduationYear', 'experienceMonths', 'salaryExpectation']) if (payload[k] !== null) payload[k] = String(Number(payload[k]))
       const body = { ...payload, graduationYear: data.graduationYear ? Number(data.graduationYear) : null,
         experienceMonths: data.experienceMonths ? Number(data.experienceMonths) : null,
-        salaryExpectation: data.salaryExpectation ? Number(data.salaryExpectation) : null }
+        salaryExpectation: data.salaryExpectation ? Number(data.salaryExpectation) : null,
+        // Bu alanlarda null "değiştirme", boş metin "sil" demektir.
+        ...Object.fromEntries((['occupation', 'certifications', 'employmentPreference', 'preferredSectors'] as const).map(k => [k, data[k].trim()])) }
       return api<Profile>('/me/profile', { method: 'PUT', body: JSON.stringify(body) })
     },
     onSuccess: data => { query.setQueryData(profileKey, data); setSaved(true) },
   })
-  const fields: { key: keyof ProfileForm; label: string; type?: string; wide?: boolean }[] = [
-    { key: 'fullName', label: 'Ad soyad' }, { key: 'city', label: 'Şehir' }, { key: 'phone', label: 'Telefon', type: 'tel' },
+  const fields: { key: keyof ProfileForm; label: string; type?: string; wide?: boolean; options?: string[] }[] = [
+    { key: 'fullName', label: 'Ad soyad' }, { key: 'occupation', label: 'Meslek / hedef pozisyon' }, { key: 'city', label: 'Şehir' }, { key: 'phone', label: 'Telefon', type: 'tel' },
     { key: 'educationLevel', label: 'Eğitim düzeyi' }, { key: 'university', label: 'Üniversite' }, { key: 'department', label: 'Bölüm' },
     { key: 'graduationYear', label: 'Mezuniyet yılı', type: 'number' }, { key: 'experienceMonths', label: 'Deneyim (ay)', type: 'number' },
-    { key: 'salaryExpectation', label: 'Maaş beklentisi', type: 'number' }, { key: 'workPreference', label: 'Çalışma tercihi' },
-    { key: 'skills', label: 'Beceriler', wide: true }, { key: 'languages', label: 'Yabancı diller', wide: true },
+    { key: 'salaryExpectation', label: 'Maaş beklentisi', type: 'number' }, { key: 'workPreference', label: 'Çalışma modeli tercihi', options: workModels },
+    { key: 'employmentPreference', label: 'Çalışma şekli tercihi', options: employmentTypes },
+    { key: 'skills', label: 'Beceriler ve programlama dilleri (virgülle ayır)', wide: true }, { key: 'certifications', label: 'Sertifikalar (virgülle ayır)', wide: true }, { key: 'languages', label: 'Yabancı diller', wide: true },
     { key: 'careerGoal', label: 'Kariyer hedefi', wide: true }, { key: 'workHistory', label: 'Çalışma geçmişi', wide: true },
-    { key: 'sectorExperience', label: 'Sektör deneyimi (virgülle ayır)', wide: true },
+    { key: 'sectorExperience', label: 'Sektör deneyimi (virgülle ayır)', wide: true }, { key: 'preferredSectors', label: 'Tercih ettiğin sektörler (virgülle ayır)', wide: true },
   ]
   return <><div className="member-heading"><div className="kicker">PROFİL</div><h1>Kariyer profilim</h1><p>Eğitim, deneyim ve hedef bilgilerini yönet.</p></div>
     {imported && <div className="notice">Taslak alanları forma aktarıldı. Mevcut bilgilerini kontrol edip profili kaydet.</div>}
     {profile.isPending ? <div className="skeleton" /> : profile.isError ? <LoadError retry={profile.refetch} /> :
       <form className="profile-form" onChange={() => setSaved(false)} onSubmit={form.handleSubmit(data => mutation.mutate(data))}>
-        <div className="form-grid">{fields.map(({ key, label, type, wide }) => <label className={wide ? 'wide' : ''} key={key}>{label}
-          {wide ? <textarea rows={3} {...form.register(key)} /> : <input type={type || 'text'} min={type === 'number' ? '0' : undefined} step={type === 'number' ? 'any' : undefined} {...form.register(key)} />}
+        <div className="form-grid">{fields.map(({ key, label, type, wide, options }) => <label className={wide ? 'wide' : ''} key={key}>{label}
+          {wide ? <textarea rows={3} {...form.register(key)} /> : <input type={type || 'text'} list={options && 'secenek-' + key} min={type === 'number' ? '0' : undefined} step={type === 'number' ? 'any' : undefined} {...form.register(key)} />}
+          {options && <datalist id={'secenek-' + key}>{options.map(o => <option key={o} value={o} />)}</datalist>}
           {form.formState.errors[key] && <span className="field-error">{form.formState.errors[key]?.message}</span>}</label>)}</div>
         {mutation.isError && <div className="error-box">{mutation.error.message}</div>}
         {saved && <div className="success-box"><CheckCircle2 size={19} /> Profilin kaydedildi.</div>}

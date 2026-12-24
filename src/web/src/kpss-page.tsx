@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { GraduationCap, Plus, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api, ApiError } from './api'
-import { educationNames } from './job-pages'
+import { educationNames } from './job-text'
 
 type Score = { scoreType: string; examYear: number; score: number }
 type KpssProfile = {

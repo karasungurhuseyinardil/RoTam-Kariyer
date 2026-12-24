@@ -23,5 +23,18 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  # docker compose --profile jobhub up -d
+  jobhub:
+    build: src/jobhub
+    profiles: [jobhub]
+    environment:
+      JOBHUB_DATABASE_URL: postgresql://rotam:${POSTGRES_PASSWORD}@postgres:5432/rotam
+      JOBHUB_SERVICE_KEY: ${JOBHUB_SERVICE_KEY:-}
+      JOBHUB_JOOBLE_API_KEY: ${JOBHUB_JOOBLE_API_KEY:-}
+    ports:
+      - "127.0.0.1:8099:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
 volumes:
   rotam_postgres:

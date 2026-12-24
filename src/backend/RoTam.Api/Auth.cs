@@ -133,8 +133,12 @@ public sealed class VerificationMailer(IConfiguration config, IHttpClientFactory
         if (!Configured) throw new InvalidOperationException("E-posta servisi yapılandırılmadı.");
         var url = QueryHelpers.AddQueryString(config["Client:BaseUrl"]!.TrimEnd('/') + "/" + purpose,
             new Dictionary<string, string?> { ["email"] = email, ["token"] = token });
-        const string subject = "RoTam Kariyer hesap işlemi";
-        var body = "İşlemi tamamlamak için bağlantıyı açın: " + url;
+        await SendText(email, "RoTam Kariyer hesap işlemi", "İşlemi tamamlamak için bağlantıyı açın: " + url);
+    }
+
+    public async Task SendText(string email, string subject, string body)
+    {
+        if (!Configured) throw new InvalidOperationException("E-posta servisi yapılandırılmadı.");
         if (UseBrevo) { await SendViaBrevo(email, subject, body); return; }
         using var smtp = new System.Net.Mail.SmtpClient(config["Smtp:Host"], int.Parse(config["Smtp:Port"] ?? "587"))
         { EnableSsl = true, Timeout = 20000 };

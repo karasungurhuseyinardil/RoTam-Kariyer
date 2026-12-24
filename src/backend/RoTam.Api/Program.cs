@@ -49,6 +49,15 @@ builder.Services.AddScoped<JobIngestion>();
 builder.Services.AddScoped<JobSyncWorker>();
 builder.Services.AddScoped<JobScheduledSyncWorker>();
 builder.Services.AddScoped<JobMaintenance>();
+builder.Services.AddScoped<PlanLimits>();
+builder.Services.AddHttpClient<JobHubClient>(c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(60);
+    c.MaxResponseContentBufferSize = 32 * 1024 * 1024;
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<JobHubSync>();
+builder.Services.AddScoped<JobHubWorker>();
+builder.Services.AddScoped<JobAlertWorker>();
 builder.Services.AddHttpClient<RemotiveJobProvider>(c =>
 {
     c.Timeout = TimeSpan.FromSeconds(30);
@@ -173,6 +182,7 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("Roadmap", policy => policy.RequireAuthenticatedUser().AddRequirements(new FeatureRequirement("roadmap")));
     options.AddPolicy("Interview", policy => policy.RequireAuthenticatedUser().AddRequirements(new FeatureRequirement("interview")));
     options.AddPolicy("AdvancedFilters", policy => policy.RequireAuthenticatedUser().AddRequirements(new FeatureRequirement("advanced_filters")));
+    options.AddPolicy("SavedSearches", policy => policy.RequireAuthenticatedUser().AddRequirements(new FeatureRequirement(PlanCatalog.SavedSearches)));
     options.AddPolicy("CareerReport", policy => policy.RequireAuthenticatedUser().AddRequirements(new FeatureRequirement("career_report")));
 });
 builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, FeatureHandler>();
@@ -276,6 +286,11 @@ app.Use(async (context, next) =>
         context.Response.StatusCode = e.Status;
         await context.Response.WriteAsJsonAsync(new { error = e.Message });
     }
+    catch (JobHubException e) when (!context.Response.HasStarted)
+    {
+        context.Response.StatusCode = e.Status;
+        await context.Response.WriteAsJsonAsync(new { detail = e.Message, status = e.Status });
+    }
 });
 app.UseStatusCodePages();
 if (!app.Environment.IsDevelopment()) app.UseHttpsRedirection();
@@ -297,6 +312,8 @@ app.MapCommunications();
 app.MapBillingAndTracking();
 app.MapCareerIntelligenceAndKvkk();
 app.MapAdminPanel();
+app.MapAdminJobs();
+app.MapSavedSearches();
 var api = app.MapGroup("/api/v1");
 api.MapGet("/plans", async (CareerDbContext db, Microsoft.Extensions.Caching.Distributed.IDistributedCache cache, FeatureStatus status, CancellationToken ct) =>
 {
@@ -310,7 +327,8 @@ api.MapGet("/plans", async (CareerDbContext db, Microsoft.Extensions.Caching.Dis
     var result = plans.Select(p => new
     {
         p.Id, p.Code, p.Name, p.Prices,
-        Features = p.Features.Select(x => new { x.Feature, x.MonthlyQuota, Available = status.IsAvailable(x.Feature) })
+        Features = p.Features.Select(x => new { x.Feature, x.MonthlyQuota, Unit = PlanCatalog.UnitOf(x.Feature).ToString(),
+            Name = PlanCatalog.All.FirstOrDefault(f => f.Code == x.Feature)?.Name ?? x.Feature, Available = status.IsAvailable(x.Feature) })
     });
     var json = System.Text.Json.JsonSerializer.Serialize(result, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
     await cache.SetStringAsync("public:plans", json, new Microsoft.Extensions.Caching.Distributed.DistributedCacheEntryOptions
@@ -339,6 +357,11 @@ api.MapPut("/me/profile", async (ProfileInput input, ClaimsPrincipal user, Caree
     profile.WorkPreference = input.WorkPreference; profile.SalaryExpectation = input.SalaryExpectation;
     profile.Skills = input.Skills; profile.Languages = input.Languages; profile.WorkHistory = input.WorkHistory;
     profile.SectorExperience = input.SectorExperience;
+    static string? Optional(string? value, string? current) => value is null ? current : string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    profile.Occupation = Optional(input.Occupation, profile.Occupation);
+    profile.Certifications = Optional(input.Certifications, profile.Certifications);
+    profile.EmploymentPreference = Optional(input.EmploymentPreference, profile.EmploymentPreference);
+    profile.PreferredSectors = Optional(input.PreferredSectors, profile.PreferredSectors);
     await db.SaveChangesAsync(ct);
     return Results.Ok(profile);
 }).RequireAuthorization();

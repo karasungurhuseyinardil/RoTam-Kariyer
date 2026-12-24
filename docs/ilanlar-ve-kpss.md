@@ -1,5 +1,7 @@
 # İlan keşfi ve KPSS
 
+Özel sektör ilanlarını toplayan Python servisi, birleştirme, kayıtlı aramalar ve yönetim ekranları [İlan servisi](ilan-servisi.md) belgesindedir. Servis bağlandığında aşağıdaki özel sektör kaynakları oradan yönetilir (Jooble anahtarı da orada tanımlanır); kamu ilanları burada anlatıldığı gibi kalır.
+
 ## Çalışan kapsam
 
 Özel sektör ilanları ve kamu kadroları ayrı modellerde tutulur. Her kayıt kaynak kimliği, dış kimlik, özgün HTTPS bağlantısı ve son kontrol zamanını içerir. Aynı kaynak ve dış kimlik tekrar geldiğinde kayıt güncellenir. Kaynağı kapatmak ilgili ilanları aramadan kaldırır. Başvuru süresi biten kayıtlar, bakım görevi henüz çalışmamış olsa da herkese açık listeden çıkarılır.
@@ -50,6 +52,7 @@ POST /api/v1/job-submissions herkese açıktır ve ilanı onay kuyruğuna ekler.
 ## Arama ve uygunluk
 
 - GET /api/v1/jobs ve /api/v1/public-jobs q, city, page ve size parametrelerini destekler. Sayfa boyutu 1–100 arasındadır.
+- GET /api/v1/jobs ayrıca company, district, workModel, source, publishedWithinDays ve sort (newest, oldest) kabul eder. employmentType, seniority, skill, minSalary ve maxSalary yalnızca /api/v1/jobs/advanced ucunda, gelişmiş filtreleme içeren paketlerde çalışır.
 - GET /api/v1/jobs/{id} ve /api/v1/public-jobs/{id} özgün bağlantı ve doğrulama tarihini döndürür.
 - GET ve PUT /api/v1/me/kpss-profile ile profil yönetilir. GET /api/v1/me/kpss-eligibility/{id} değerlendirme açıklamalarını döndürür. Bu uçlar aktif Profesyonel veya Premium yetkisi gerektirir.
 

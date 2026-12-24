@@ -48,9 +48,11 @@ public sealed class JobIngestion(CareerDbContext db)
         job.RequiredSkills = input.RequiredSkills; job.PreferredSkills = input.PreferredSkills;
         job.OriginalUrl = input.OriginalUrl; job.PublishedAt = input.PublishedAt.UtcDateTime;
         job.ApplicationDeadline = input.ApplicationDeadline?.UtcDateTime; job.LastVerifiedAt = input.LastVerifiedAt.UtcDateTime;
-        job.IsActive = input.IsActive && !job.IsHidden;
-        job.Category = JobCategories.Classify(JobKind.Private, input.Title) ?? input.Category;
+        job.IsActive = input.IsActive && !job.IsHidden && !job.IsDeleted && job.MergedIntoId is null;
+        if (!job.CategoryLocked) job.Category = JobCategories.Classify(JobKind.Private, input.Title) ?? input.Category;
         job.InTurkey = input.InTurkey ?? TurkishPlaces.IsInTurkey(input.Location);
+        job.City = job.InTurkey ? TurkishPlaces.FindProvince(input.Location) : null;
+        job.Seniority = JobLabels.SeniorityFromTitle(input.Title);
     }
 
     public async Task Upsert(JobSource source, PublicJobInput input, CancellationToken ct)

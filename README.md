@@ -14,6 +14,7 @@ Harici servisler (SMTP, ClamAV, OpenAI uyumlu AI sağlayıcısı, Meta WhatsApp,
 ## Yapı
 
 - `src/backend/RoTam.sln`: Çözüm dosyası (`Domain`, `Application`, `Infrastructure`, `Api`, `UnitTests`)
+- `src/jobhub`: Özel sektör ilanlarını toplayan ve birleştiren Python (FastAPI) servisi. İsteğe bağlıdır; bağlanmadığında API kendi kaynaklarıyla çalışır.
 - `src/web`: React, TypeScript, Vite ve Tailwind web istemcisi
 - `src/mobile`: Flutter Android & iOS mobil istemcisi
 - `compose.yml`: Yerel PostgreSQL 17 ve Redis 7 servisleri
@@ -39,6 +40,8 @@ Kayıt, doğrulama ve parola sıfırlama için SMTP gerekir. Smtp__Host, Smtp__P
 ## Test
 
     dotnet test src/backend/RoTam.sln --disable-build-servers -m:1
+
+Entegrasyon testleri `ROTAM_TEST_DB` tanımlı değilse atlanır. İlan servisi ve web testleri dahil bütün komutlar: [docs/ilan-servisi.md](docs/ilan-servisi.md#test)
 
 ## Ödeme ve Mağaza Ortam Değişkenleri
 
@@ -95,5 +98,6 @@ Giriş kısa ömürlü erişim belirteci ve HttpOnly yenileme çerezi döndürü
 - [Veritabanı taslağı](docs/veritabani.md)
 - [API ve geliştirme planı](docs/uygulama-plani.md)
 - [İlan keşfi, kaynak yönetimi ve KPSS](docs/ilanlar-ve-kpss.md)
+- [İlan servisi ve İş İlanları Yönetimi](docs/ilan-servisi.md)
 - [AI, CV ve eşleştirme kurulumu](docs/ai-ve-eslestirme.md)
 - [WhatsApp ve bildirim kurulumu](docs/iletisim-ve-bildirimler.md)

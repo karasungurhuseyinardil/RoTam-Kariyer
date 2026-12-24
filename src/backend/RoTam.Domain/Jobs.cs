@@ -15,6 +15,8 @@ public sealed class JobSource
     public bool IsEnabled { get; set; }
     public DateTime? LastSyncAt { get; set; }
     public string? LastSyncStatus { get; set; }
+    /// <summary>Kaynağı ilan servisi (src/jobhub) toplar. Servis yapılandırılmışsa bu API aynı kaynağı ayrıca çekmez.</summary>
+    public bool HubManaged { get; set; }
 }
 
 public sealed class JobListing
@@ -33,7 +35,25 @@ public sealed class JobListing
     public int? MinimumExperienceMonths { get; set; }
     public string? Sector { get; set; }
     public string? Category { get; set; }
+    /// <summary>Kategoriyi yönetici seçti; eşitleme değiştirmez.</summary>
+    public bool CategoryLocked { get; set; }
     public bool InTurkey { get; set; }
+    public string? City { get; set; }
+    public string? District { get; set; }
+    /// <summary>entry, junior, mid, senior veya lead.</summary>
+    public string? Seniority { get; set; }
+    public EducationLevel? EducationLevel { get; set; }
+    public string? Currency { get; set; }
+    public string? CompanyLogoUrl { get; set; }
+    public bool IsVerified { get; set; }
+    /// <summary>RoTam'a ilk eklendiği an; bildirimler ve "yeni ilan" sayıları bunu kullanır.</summary>
+    public DateTime FirstSeenAt { get; set; } = DateTime.UtcNow;
+    /// <summary>İlan servisindeki karşılığı ve en son uygulanan değişiklik numarası.</summary>
+    public Guid? HubJobId { get; set; }
+    public long HubRevision { get; set; }
+    public Guid? MergedIntoId { get; set; }
+    /// <summary>Yönetici sildi. Kullanıcı kayıtları bağlı olabildiği için satır tutulur, hiçbir yerde gösterilmez.</summary>
+    public bool IsDeleted { get; set; }
     public decimal? MinimumSalary { get; set; }
     public decimal? MaximumSalary { get; set; }
     public string[] RequiredSkills { get; set; } = [];
@@ -47,6 +67,57 @@ public sealed class JobListing
     public bool IsActive { get; set; }
     /// <summary>Yönetici gizledi; eşitleme yeniden yayınlamaz ve geçmişte görünmez.</summary>
     public bool IsHidden { get; set; }
+}
+
+/// <summary>İlanın yayınlandığı platformlardan biri. Aynı ilan birden fazla kaynakta olabilir.</summary>
+public sealed class JobSourceLink
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid JobId { get; set; }
+    public string SourceCode { get; set; } = "";
+    public string SourceName { get; set; } = "";
+    public string Url { get; set; } = "";
+    public bool IsActive { get; set; }
+}
+
+public enum EmailFrequency { None, Instant, Daily, Weekly }
+
+public sealed class SavedSearch
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid UserId { get; set; }
+    public string Name { get; set; } = "";
+    /// <summary>JobSearchCriteria'nın JSON hali.</summary>
+    public string Criteria { get; set; } = "{}";
+    public EmailFrequency EmailFrequency { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime LastCheckedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Bir ilanın bir kullanıcıya bildirildiğini tutar; aynı ilan ikinci kez bildirilmez.</summary>
+public sealed class JobAlert
+{
+    public Guid UserId { get; set; }
+    public Guid JobId { get; set; }
+    public Guid? SavedSearchId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? EmailedAt { get; set; }
+}
+
+/// <summary>Günlük ilan görüntüleme sınırı için sayaç. 30 gün sonra silinir.</summary>
+public sealed class JobView
+{
+    public Guid UserId { get; set; }
+    public DateOnly Day { get; set; }
+    public Guid JobId { get; set; }
+}
+
+/// <summary>Arama terimlerinin günlük toplamı. Kullanıcıyla ilişkilendirilmez.</summary>
+public sealed class SearchStat
+{
+    public DateOnly Day { get; set; }
+    public string Term { get; set; } = "";
+    public int Count { get; set; }
 }
 
 public sealed class PublicJobAnnouncement

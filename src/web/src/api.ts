@@ -50,7 +50,7 @@ export async function api<T>(path: string, options: RequestInit = {}, retry = tr
 export type Plan = {
   id: string; code: string; name: string
   prices: { id: string; period: string; amount: number; currency: string }[]
-  features: { feature: string; monthlyQuota: number | null; available?: boolean }[]
+  features: { feature: string; name?: string; monthlyQuota: number | null; unit?: 'None' | 'Daily' | 'Monthly' | 'Total'; available?: boolean }[]
 }
 export type AccountSummary = {
   userId: string; email: string; emailConfirmed: boolean; roles: string[]
@@ -62,6 +62,7 @@ export type Profile = {
   university: string | null; department: string | null; graduationYear: number | null
   experienceMonths: number | null; careerGoal: string | null; workPreference: string | null
   salaryExpectation: number | null; skills: string | null; languages: string | null; workHistory: string | null; sectorExperience: string | null
+  occupation: string | null; certifications: string | null; employmentPreference: string | null; preferredSectors: string | null
 }
 export type Subscription = {
   id: string; planId: string; status: string; startDate: string; endDate: string

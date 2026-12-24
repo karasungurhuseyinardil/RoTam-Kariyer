@@ -21,6 +21,11 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
     public DbSet<JobSource> JobSources => Set<JobSource>();
     public DbSet<JobSubmission> JobSubmissions => Set<JobSubmission>();
     public DbSet<JobListing> Jobs => Set<JobListing>();
+    public DbSet<JobSourceLink> JobSourceLinks => Set<JobSourceLink>();
+    public DbSet<SavedSearch> SavedSearches => Set<SavedSearch>();
+    public DbSet<JobAlert> JobAlerts => Set<JobAlert>();
+    public DbSet<JobView> JobViews => Set<JobView>();
+    public DbSet<SearchStat> SearchStats => Set<SearchStat>();
     public DbSet<PublicJobAnnouncement> PublicJobs => Set<PublicJobAnnouncement>();
     public DbSet<KpssProfile> KpssProfiles => Set<KpssProfile>();
     public DbSet<KpssExamScore> KpssScores => Set<KpssExamScore>();
@@ -84,6 +89,35 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
         model.Entity<JobListing>().HasIndex(x => new { x.IsActive, x.ApplicationDeadline });
         model.Entity<JobListing>().Property(x => x.Category).HasMaxLength(40);
         model.Entity<JobListing>().Property(x => x.ApplyContact).HasMaxLength(200);
+        model.Entity<JobListing>().Property(x => x.City).HasMaxLength(60);
+        model.Entity<JobListing>().Property(x => x.District).HasMaxLength(60);
+        model.Entity<JobListing>().Property(x => x.Seniority).HasMaxLength(20);
+        model.Entity<JobListing>().Property(x => x.EducationLevel).HasConversion<string>().HasMaxLength(20);
+        model.Entity<JobListing>().Property(x => x.Currency).HasMaxLength(3);
+        model.Entity<JobListing>().Property(x => x.CompanyLogoUrl).HasMaxLength(1000);
+        model.Entity<JobListing>().HasIndex(x => x.HubJobId).IsUnique();
+        model.Entity<JobListing>().HasIndex(x => new { x.IsActive, x.PublishedAt });
+        model.Entity<JobListing>().HasIndex(x => x.FirstSeenAt);
+        model.Entity<JobListing>().HasOne<JobListing>().WithMany().HasForeignKey(x => x.MergedIntoId).OnDelete(DeleteBehavior.SetNull);
+        model.Entity<JobSourceLink>().HasOne<JobListing>().WithMany().HasForeignKey(x => x.JobId);
+        model.Entity<JobSourceLink>().Property(x => x.SourceCode).HasMaxLength(80);
+        model.Entity<JobSourceLink>().Property(x => x.SourceName).HasMaxLength(250);
+        model.Entity<JobSourceLink>().Property(x => x.Url).HasMaxLength(2048);
+        model.Entity<JobSourceLink>().HasIndex(x => new { x.SourceCode, x.IsActive });
+        model.Entity<SavedSearch>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<SavedSearch>().Property(x => x.Name).HasMaxLength(100);
+        model.Entity<SavedSearch>().Property(x => x.Criteria).HasColumnType("jsonb");
+        model.Entity<SavedSearch>().Property(x => x.EmailFrequency).HasConversion<string>().HasMaxLength(20);
+        model.Entity<JobAlert>().HasKey(x => new { x.UserId, x.JobId });
+        model.Entity<JobAlert>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<JobAlert>().HasOne<JobListing>().WithMany().HasForeignKey(x => x.JobId);
+        model.Entity<JobAlert>().HasOne<SavedSearch>().WithMany().HasForeignKey(x => x.SavedSearchId).OnDelete(DeleteBehavior.SetNull);
+        model.Entity<JobAlert>().HasIndex(x => new { x.EmailedAt, x.CreatedAt });
+        model.Entity<JobView>().HasKey(x => new { x.UserId, x.Day, x.JobId });
+        model.Entity<JobView>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
+        model.Entity<JobView>().HasIndex(x => x.Day);
+        model.Entity<SearchStat>().HasKey(x => new { x.Day, x.Term });
+        model.Entity<SearchStat>().Property(x => x.Term).HasMaxLength(80);
         model.Entity<JobSubmission>().Property(x => x.Company).HasMaxLength(250);
         model.Entity<JobSubmission>().Property(x => x.Title).HasMaxLength(250);
         model.Entity<JobSubmission>().Property(x => x.Category).HasMaxLength(40);
@@ -226,9 +260,9 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
             (Id: Guid.Parse("10000000-0000-0000-0000-000000000002"), Code: "professional", Name: "Profesyonel"),
             (Id: Guid.Parse("10000000-0000-0000-0000-000000000003"), Code: "premium", Name: "Premium")
         };
-        var basic = new[] { "career_matching", "profile", "cv_analysis" };
-        var professional = basic.Concat(new[] { "kpss_eligibility", "whatsapp", "notifications", "roadmap", "applications", "ai_chat" });
-        var premium = professional.Concat(new[] { "interview", "advanced_filters", "career_report" });
+        var basic = new[] { "career_matching", "profile", "cv_analysis", "job_views", "saved_jobs", "saved_searches", "email_weekly" };
+        var professional = basic.Concat(new[] { "kpss_eligibility", "whatsapp", "notifications", "roadmap", "applications", "ai_chat", "email_daily" });
+        var premium = professional.Concat(new[] { "interview", "advanced_filters", "career_report", "email_instant" });
         var featureSets = new[] { basic.AsEnumerable(), professional, premium };
         for (var i = 0; i < plans.Length; i++)
         {
@@ -242,6 +276,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                     "career_matching" => new[] { 10, 50, 200 }[i],
                     "ai_chat" => new[] { 0, 50, 200 }[i],
                     "whatsapp" => new[] { 0, 50, 200 }[i],
+                    "saved_searches" => new[] { 3, 10, 50 }[i],
                     _ => null
                 };
                 model.Entity<PlanFeature>().HasData(new { PlanId = plan.Id, Feature = feature, MonthlyQuota = quota });
@@ -284,6 +319,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)"https://remotive.com/api/remote-jobs?limit=50",
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.AuthorizedApi,
+                HubManaged = true,
                 IsEnabled = true
             },
             new
@@ -295,6 +331,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)"https://www.arbeitnow.com/api/job-board-api",
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.AuthorizedApi,
+                HubManaged = true,
                 IsEnabled = true
             },
             new
@@ -306,6 +343,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)null,
                 TargetKind = JobKind.Public,
                 Mode = JobSourceMode.AuthorizedApi,
+                HubManaged = false,
                 IsEnabled = false
             },
             new
@@ -317,6 +355,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)"https://jobicy.com/api/v2/remote-jobs?count=50",
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.AuthorizedApi,
+                HubManaged = true,
                 IsEnabled = true
             },
             new
@@ -328,6 +367,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)"https://himalayas.app/jobs/api?limit=50",
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.AuthorizedApi,
+                HubManaged = true,
                 IsEnabled = true
             },
             new
@@ -339,6 +379,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)null,
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.AuthorizedApi,
+                HubManaged = true,
                 IsEnabled = false
             },
             new
@@ -350,6 +391,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)null,
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.AuthorizedApi,
+                HubManaged = true,
                 IsEnabled = false
             },
             new
@@ -361,6 +403,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)null,
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.AuthorizedApi,
+                HubManaged = true,
                 IsEnabled = false
             },
             new
@@ -372,6 +415,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)null,
                 TargetKind = JobKind.Public,
                 Mode = JobSourceMode.Manual,
+                HubManaged = false,
                 IsEnabled = true
             },
             new
@@ -383,6 +427,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)null,
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.AuthorizedApi,
+                HubManaged = true,
                 IsEnabled = true
             },
             new
@@ -394,6 +439,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)null,
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.AuthorizedApi,
+                HubManaged = true,
                 IsEnabled = true
             },
             new
@@ -405,6 +451,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)null,
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.AuthorizedApi,
+                HubManaged = true,
                 IsEnabled = true
             },
             new
@@ -416,6 +463,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)null,
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.AuthorizedApi,
+                HubManaged = true,
                 IsEnabled = true
             },
             new
@@ -427,6 +475,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)null,
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.AuthorizedApi,
+                HubManaged = true,
                 IsEnabled = true
             },
             new
@@ -438,6 +487,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)null,
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.Manual,
+                HubManaged = false,
                 IsEnabled = true
             },
             new
@@ -449,6 +499,7 @@ public sealed class CareerDbContext(DbContextOptions<CareerDbContext> options)
                 FeedUrl = (string?)null,
                 TargetKind = JobKind.Private,
                 Mode = JobSourceMode.AuthorizedApi,
+                HubManaged = true,
                 IsEnabled = true
             });
     }

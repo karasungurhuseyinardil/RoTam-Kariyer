@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using RoTam.Domain;
 using RoTam.Infrastructure;
 
-public sealed class JobSyncWorker(CareerDbContext db, IEnumerable<IJobSourceProvider> providers, JobIngestion ingestion, ILogger<JobSyncWorker> log)
+public sealed class JobSyncWorker(CareerDbContext db, IEnumerable<IJobSourceProvider> providers, JobIngestion ingestion, JobHubClient hub, ILogger<JobSyncWorker> log)
 {
     [DisableConcurrentExecution(300)]
     [AutomaticRetry(Attempts = 3)]
@@ -11,6 +11,8 @@ public sealed class JobSyncWorker(CareerDbContext db, IEnumerable<IJobSourceProv
     {
         var source = await db.JobSources.SingleOrDefaultAsync(s => s.Id == sourceId, ct);
         if (source is null || !source.IsEnabled || source.Mode != JobSourceMode.AuthorizedApi) return;
+        // Bu kaynağı ilan servisi topluyor; iki yerden çekmek aynı ilanı iki kez yazar.
+        if (source.HubManaged && hub.IsConfigured) return;
         var provider = providers.SingleOrDefault(p => p.Code == source.Code)
             ?? (!string.IsNullOrWhiteSpace(source.FeedUrl) ? providers.SingleOrDefault(p => p.Code == "rss") : null);
         if (provider is null)
@@ -89,6 +91,11 @@ public sealed class JobMaintenance(CareerDbContext db)
         await db.PublicJobs.Where(j => j.IsActive && j.ApplicationDeadline <= now)
             .ExecuteUpdateAsync(s => s.SetProperty(j => j.IsActive, false), ct);
         // İletişim bilgisi taşıyan, sonuçlanmış başvurular 30 gün sonra silinir.
+        var today = PlanLimits.Today();
+        var viewCutoff = today.AddDays(-30); var statCutoff = today.AddDays(-90); var alertCutoff = now.AddDays(-180);
+        await db.JobViews.Where(v => v.Day < viewCutoff).ExecuteDeleteAsync(ct);
+        await db.SearchStats.Where(s => s.Day < statCutoff).ExecuteDeleteAsync(ct);
+        await db.JobAlerts.Where(a => a.CreatedAt < alertCutoff && !db.Jobs.Any(j => j.Id == a.JobId && j.IsActive)).ExecuteDeleteAsync(ct);
         await db.JobSubmissions.Where(x => x.Status != SubmissionStatus.Pending && x.ReviewedAt < now.AddDays(-30)).ExecuteDeleteAsync(ct);
         var expiredSubs = await db.Subscriptions
             .Where(s => (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled) && s.EndDate <= now)
@@ -138,6 +145,13 @@ public sealed class RecurringJobSetup(
                     new RecurringJobOptions { TimeZone = syncTz });
                 recurring.AddOrUpdate<WhatsAppDispatcher>("whatsapp-dispatch", x => x.Run(CancellationToken.None), Cron.Minutely());
                 recurring.AddOrUpdate<JobNotificationWorker>("job-notifications", x => x.Run(CancellationToken.None), "*/15 * * * *");
+                recurring.AddOrUpdate<JobHubWorker>("job-hub-sync", x => x.Run(CancellationToken.None), "*/5 * * * *");
+                jobs.Enqueue<JobHubWorker>(x => x.Run(CancellationToken.None));
+                recurring.AddOrUpdate<JobAlertWorker>("job-alerts", x => x.Run(CancellationToken.None), "7/15 * * * *");
+                recurring.AddOrUpdate<JobAlertWorker>("job-digest-daily", x => x.SendDigest(EmailFrequency.Daily, CancellationToken.None), "0 8 * * *",
+                    new RecurringJobOptions { TimeZone = syncTz });
+                recurring.AddOrUpdate<JobAlertWorker>("job-digest-weekly", x => x.SendDigest(EmailFrequency.Weekly, CancellationToken.None), "0 8 * * 1",
+                    new RecurringJobOptions { TimeZone = syncTz });
                 recurring.AddOrUpdate<ShopierSyncWorker>("shopier-sync", x => x.Run(CancellationToken.None), "*/5 * * * *");
                 jobs.Enqueue<ShopierSyncWorker>(x => x.RegisterWebhooks(CancellationToken.None));
                 recurring.AddOrUpdate<CommunicationRetentionWorker>("communication-retention", x => x.Run(CancellationToken.None), Cron.Daily());

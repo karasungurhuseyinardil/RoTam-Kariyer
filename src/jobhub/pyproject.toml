@@ -1,0 +1,23 @@
+[project]
+name = "rotam-jobhub"
+version = "1.0.0"
+description = "RoTam Kariyer merkezi iş ilanı servisi"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 160
+target-version = "py312"
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "S"]
+ignore = ["B008", "S311"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501", "S101", "S105", "S106"]

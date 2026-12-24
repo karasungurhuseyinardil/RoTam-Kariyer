@@ -680,3 +680,77 @@ input::placeholder, textarea::placeholder { color: var(--placeholder); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }
+
+/* İlan arama, kartlar ve kayıtlı aramalar */
+.job-card-icon { overflow: hidden; }
+.job-card-icon img { width: 100%; height: 100%; object-fit: contain; background: #ffffff; }
+.job-card h2 a:hover { color: var(--blue); }
+.job-card-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.job-card-actions select, .history-row select { width: auto; max-width: 230px; }
+.icon-button { display: inline-grid; place-items: center; width: 42px; height: 42px; flex: none; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--muted); }
+.icon-button:hover, .icon-button.active { color: var(--blue); border-color: var(--blue); }
+.verified { display: inline-flex; vertical-align: -3px; margin-left: 5px; color: var(--teal-text); }
+.filter-panel { flex: 1 1 100%; display: grid; gap: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
+.filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.filter-lock { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 14px; }
+input:disabled, select:disabled { opacity: 0.6; cursor: not-allowed; }
+.filter-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; font-size: 14px; }
+.filter-chips button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 5px 11px; border: 1px solid var(--soft-blue-border); border-radius: 8px; background: var(--soft-blue); color: var(--blue); font-weight: 600; }
+.filter-chips .clear { background: transparent; border-color: transparent; color: var(--text-secondary); }
+.result-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.result-bar .result-count { margin: 0; }
+.result-bar select { width: auto; }
+.hero-search { margin-bottom: 0; box-shadow: var(--shadow-md); }
+.hero .container:has(> .hero-search) { padding-bottom: 44px; }
+.hero-grid { padding-bottom: 36px; }
+.popular-searches { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 14px; font-size: 14px; color: var(--muted); }
+.popular-searches a { color: var(--blue); font-weight: 600; }
+.overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 32px; }
+.overview-grid h3 { font-size: 17px; margin-bottom: 12px; }
+.overview-list { list-style: none; margin: 0; padding: 0; }
+.overview-list a { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.overview-list a:hover span { color: var(--blue); }
+.overview-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; font-size: 14.5px; }
+.overview-list small { color: var(--muted); }
+.overview-list .job-card-icon { width: 32px; height: 32px; border-radius: 8px; }
+.job-categories a { padding: 7px 13px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-secondary); font-size: 14px; font-weight: 600; }
+.job-categories a:hover { border-color: var(--blue); color: var(--blue); }
+
+/* İş ilanları yönetimi */
+.row-main { flex: 1 1 320px; min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.row-main .text-link { font-size: inherit; display: inline; }
+.narrow { max-width: 260px; }
+.status-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--text-secondary); }
+.status-pill.ok svg { color: var(--success-text); }
+.status-pill.bad svg { color: var(--error-text); }
+.status-pill.wait svg { color: var(--muted); }
+.source-editor { margin: 0; padding: 16px 0; border-bottom: 1px solid var(--border); }
+.table-scroll { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.data-table th { text-align: left; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.data-table th, .data-table td { padding: 10px 14px 10px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+.data-table .number { font-variant-numeric: tabular-nums; }
+.quota-input { display: inline-flex; align-items: center; gap: 6px; }
+.quota-input input { width: 110px; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; }
+.stat-grid .dashboard-card { padding: 16px; }
+.stat-grid h2 { margin: 4px 0 0; }
+.duplicate-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 12px 0 16px; }
+.duplicate-side { display: grid; gap: 3px; align-content: start; overflow-wrap: anywhere; font-size: 14.5px; }
+.day-chart { margin: 0; }
+.day-chart figcaption { font-weight: 700; color: var(--navy); font-size: 20px; margin-bottom: 18px; }
+.day-bars { display: flex; height: 180px; border-bottom: 1px solid var(--border-strong); }
+.day-slot { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-top: 22px; }
+.day-slot small { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.day-bar { width: min(24px, calc(100% - 2px)); background: var(--blue); border-radius: 4px 4px 0 0; }
+.day-slot:hover .day-bar, .day-slot:focus .day-bar { background: var(--blue-dark); }
+.day-slot:hover::after, .day-slot:focus::after { content: attr(data-tip); position: absolute; top: -8px; z-index: 2; padding: 4px 9px; border-radius: 7px; background: var(--navy); color: var(--surface); font-size: 12.5px; white-space: nowrap; pointer-events: none; }
+.day-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-top: 6px; }
+.bar-table td:nth-child(2) { width: 50%; }
+.bar-cell { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.bar-cell .bar { height: 14px; min-width: 2px; background: var(--blue); border-radius: 0 4px 4px 0; }
+@media (max-width: 700px) {
+  .job-card-actions { width: 100%; }
+  .job-search label { flex: none; }
+  .duplicate-pair { grid-template-columns: 1fr; }
+}

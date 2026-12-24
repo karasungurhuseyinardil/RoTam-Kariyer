@@ -6,6 +6,8 @@ import { api, type Plan } from './api'
 import { HeroArtwork, SlowLoadingNotice } from './components'
 import { useAuth, useMembership } from './auth'
 import { DEMO_PLANS } from './demoData'
+import { HeroSearch, HomeJobs } from './features/jobs/HomeJobs'
+import { featureNames, quotaText } from './plan-features'
 
 const features = [
   { icon: BriefcaseBusiness, name: 'İlanlar tek listede', text: 'Özel sektör fırsatlarını ve kamu duyurularını kaynakları ve son kontrol tarihleriyle incele.', color: 'blue' },
@@ -30,7 +32,9 @@ export function Home() {
         </div>
         <HeroArtwork />
       </div>
+      <div className="container"><HeroSearch /></div>
     </section>
+    <HomeJobs />
     <section className="feature-section" id="ozellikler">
       <div className="container">
         <div className="section-heading"><div><div className="kicker">NELER VAR?</div><h2>İhtiyacın olan araçlar sade bir düzende</h2></div>
@@ -70,12 +74,6 @@ export function Home() {
   </>
 }
 
-const featureNames: Record<string, string> = {
-  career_matching: 'Kariyer eşleştirme', profile: 'Kariyer profili', cv_analysis: 'CV analizi',
-  kpss_eligibility: 'KPSS uygunluk analizi', whatsapp: 'WhatsApp asistanı', notifications: 'Bildirimler',
-  roadmap: 'Kariyer yol haritası', applications: 'Başvuru takibi', ai_chat: 'RoTam AI',
-  interview: 'Mülakat simülasyonu', advanced_filters: 'Gelişmiş filtreler', career_report: 'Kariyer raporu',
-}
 const planMeta: Record<string, { badge: string; summary: string }> = {
   starter: {
     badge: 'Temel keşif',
@@ -151,9 +149,9 @@ export function Pricing() {
             </div>
           </div> : <span>Fiyat henüz tanımlanmadı</span>}</div>
           <ul>{[...plan.features].sort((a, b) => Number(a.available === false) - Number(b.available === false)).map(f => f.available === false ?
-            <li key={f.feature}><Clock size={16} /><span>{featureNames[f.feature] || f.feature} <strong>· Yakında</strong></span></li> :
+            <li key={f.feature}><Clock size={16} /><span>{f.name || featureNames[f.feature] || f.feature} <strong>· Yakında</strong></span></li> :
             <li key={f.feature}><Check size={16} />
-              <span>{featureNames[f.feature] || f.feature}{f.monthlyQuota !== null ? ` (${f.monthlyQuota}/ay)` : ''}</span></li>)}</ul>
+              <span>{f.name || featureNames[f.feature] || f.feature}{quotaText(f.monthlyQuota, f.unit)}</span></li>)}</ul>
           {plan.features.some(f => f.available === false) && <p className="muted" style={{ fontSize: 13 }}>"Yakında" yazan özellikler henüz kullanılamaz.</p>}
           <Link className="button secondary" to="/panel/abonelik">Abonelik alanına git <ArrowRight size={16} /></Link>
         </article>

@@ -16,7 +16,6 @@ public static class CareerIntelligenceAndKvkkEndpoints
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static IResult Problem(int status, string message) => Results.Problem(message, statusCode: status);
     private static string RecPurpose(Guid user, Guid id) => $"recommendation:{user}:{id}";
-    private static string Pattern(string value) => "%" + value.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
 
     public static void MapCareerIntelligenceAndKvkk(this WebApplication app)
     {
@@ -40,13 +39,16 @@ public static class CareerIntelligenceAndKvkkEndpoints
             string? planCode = null;
             string? planName = null;
             string[] features = [];
+            object[] limits = [];
             if (activeSub is not null)
             {
                 var plan = await db.Plans.AsNoTracking().SingleOrDefaultAsync(p => p.Id == activeSub.PlanId, ct);
                 planCode = plan?.Code;
                 planName = plan?.Name;
-                features = await db.Features.AsNoTracking().Where(f => f.PlanId == activeSub.PlanId)
-                    .Select(f => f.Feature).ToArrayAsync(ct);
+                var planFeatures = await db.Features.AsNoTracking().Where(f => f.PlanId == activeSub.PlanId).ToListAsync(ct);
+                features = planFeatures.Select(f => f.Feature).ToArray();
+                limits = planFeatures.Where(f => PlanCatalog.UnitOf(f.Feature) != LimitUnit.None)
+                    .Select(f => (object)new { feature = f.Feature, limit = f.MonthlyQuota, unit = PlanCatalog.UnitOf(f.Feature) }).ToArray();
             }
 
             return Results.Ok(new
@@ -56,54 +58,10 @@ public static class CareerIntelligenceAndKvkkEndpoints
                 emailConfirmed = appUser.EmailConfirmed,
                 roles,
                 activePlan = activeSub is null ? null : new { activeSub.PlanId, code = planCode, name = planName, status = activeSub.Status.ToString(), activeSub.EndDate },
-                features
+                features,
+                limits
             });
         });
-
-        // Gelişmiş özel sektör ilan filtresi (advanced_filters yetkisi gerektirir)
-        api.MapGet("/jobs/advanced", async (
-            CareerDbContext db,
-            string? q, string? city, string? workModel, string? employmentType,
-            decimal? minSalary, string? skill, string? category, bool? inTurkey, bool? past, int? page, int? size,
-            CancellationToken ct) =>
-        {
-            if (q?.Length > 150 || city?.Length > 100 || workModel?.Length > 80 || employmentType?.Length > 80
-                || skill?.Length > 100 || minSalary is < 0 || page is < 1 or > 100000 || size is < 1 or > 100)
-                return Problem(400, "Arama ve filtre değerlerini kontrol edin.");
-
-            var now = DateTime.UtcNow;
-            var query = from j in db.Jobs.AsNoTracking()
-                join s in db.JobSources.AsNoTracking() on j.SourceId equals s.Id
-                where s.IsEnabled && !j.IsHidden
-                select new { Job = j, Source = s.Name };
-            query = past == true
-                ? query.Where(x => !x.Job.IsActive || x.Job.ApplicationDeadline <= now)
-                : query.Where(x => x.Job.IsActive && (x.Job.ApplicationDeadline == null || x.Job.ApplicationDeadline > now));
-
-            if (!string.IsNullOrWhiteSpace(q)) { var p = Pattern(q); query = query.Where(x => EF.Functions.ILike(x.Job.Title, p, "\\") || EF.Functions.ILike(x.Job.Company, p, "\\")); }
-            if (!string.IsNullOrWhiteSpace(city)) { var p = Pattern(city); query = query.Where(x => EF.Functions.ILike(x.Job.Location, p, "\\")); }
-            if (!string.IsNullOrWhiteSpace(workModel)) { var p = Pattern(workModel); query = query.Where(x => EF.Functions.ILike(x.Job.WorkModel, p, "\\")); }
-            if (!string.IsNullOrWhiteSpace(employmentType)) { var p = Pattern(employmentType); query = query.Where(x => EF.Functions.ILike(x.Job.EmploymentType, p, "\\")); }
-            if (!string.IsNullOrWhiteSpace(category)) query = query.Where(x => x.Job.Category == category);
-            if (inTurkey is not null) query = query.Where(x => x.Job.InTurkey == inTurkey);
-            if (minSalary is not null) query = query.Where(x => x.Job.MaximumSalary == null || x.Job.MaximumSalary >= minSalary);
-            if (!string.IsNullOrWhiteSpace(skill))
-            {
-                var target = skill.Trim().ToLowerInvariant();
-                query = query.Where(x => x.Job.RequiredSkills.Any(sk => sk.ToLower() == target) || x.Job.PreferredSkills.Any(sk => sk.ToLower() == target));
-            }
-
-            var total = await query.CountAsync(ct);
-            var items = await query.OrderByDescending(x => x.Job.PublishedAt).ThenBy(x => x.Job.Id)
-                .Skip(((page ?? 1) - 1) * (size ?? 20)).Take(size ?? 20)
-                .Select(x => new
-                {
-                    x.Job.Id, x.Job.Title, x.Job.Company, x.Job.Location, x.Job.WorkModel,
-                    x.Job.EmploymentType, x.Job.SalaryRange, x.Job.RequiredSkills,
-                    x.Job.PublishedAt, x.Job.ApplicationDeadline, x.Job.LastVerifiedAt, x.Job.OriginalUrl, x.Source
-                }).ToListAsync(ct);
-            return Results.Ok(new { items, total, page = page ?? 1, size = size ?? 20 });
-        }).RequireAuthorization("AdvancedFilters");
 
         // KPSS tercih simülasyonu ön değerlendirmesi (geçmiş taban puanı garanti olarak sunulmaz)
         me.MapPost("/kpss-simulation", async (KpssSimulationRequest input, ClaimsPrincipal user, CareerDbContext db, CancellationToken ct) =>
@@ -281,6 +239,9 @@ public static class CareerIntelligenceAndKvkkEndpoints
             var saved = await db.SavedJobs.AsNoTracking().Where(s => s.UserId == uid).ToListAsync(ct);
             var apps = await db.Applications.AsNoTracking().Where(a => a.UserId == uid).ToListAsync(ct);
             var notifications = await db.Notifications.AsNoTracking().Where(n => n.UserId == uid).ToListAsync(ct);
+            var searches = await db.SavedSearches.AsNoTracking().Where(x => x.UserId == uid).ToListAsync(ct);
+            var alerts = await db.JobAlerts.AsNoTracking().Where(x => x.UserId == uid).Select(x => new { x.JobId, x.CreatedAt, x.EmailedAt }).ToListAsync(ct);
+            var views = await db.JobViews.AsNoTracking().Where(x => x.UserId == uid).Select(x => new { x.Day, x.JobId }).ToListAsync(ct);
 
             var convRows = await db.Conversations.AsNoTracking().Include(c => c.Messages).Where(c => c.UserId == uid).ToListAsync(ct);
             var conversations = box.IsConfigured
@@ -315,6 +276,9 @@ public static class CareerIntelligenceAndKvkkEndpoints
                 subscriptions = subs.Select(s => new { s.Id, s.PlanId, Status = s.Status.ToString(), s.StartDate, s.EndDate, s.AutoRenew }),
                 payments,
                 savedJobs = saved,
+                savedSearches = searches,
+                jobAlerts = alerts,
+                jobViews = views,
                 applications = apps,
                 conversations,
                 notifications
@@ -338,6 +302,9 @@ public static class CareerIntelligenceAndKvkkEndpoints
             await db.CareerRecommendations.Where(r => r.UserId == uid).ExecuteDeleteAsync(ct);
             await db.JobMatches.Where(m => m.UserId == uid).ExecuteDeleteAsync(ct);
             await db.SavedJobs.Where(s => s.UserId == uid).ExecuteDeleteAsync(ct);
+            await db.JobAlerts.Where(x => x.UserId == uid).ExecuteDeleteAsync(ct);
+            await db.SavedSearches.Where(x => x.UserId == uid).ExecuteDeleteAsync(ct);
+            await db.JobViews.Where(x => x.UserId == uid).ExecuteDeleteAsync(ct);
             await db.Applications.Where(a => a.UserId == uid).ExecuteDeleteAsync(ct);
             await db.WhatsAppAccounts.Where(w => w.UserId == uid).ExecuteDeleteAsync(ct);
             await db.Notifications.Where(n => n.UserId == uid).ExecuteDeleteAsync(ct);

@@ -17,7 +17,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.4")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -420,6 +420,34 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                     b.ToTable("DataRightsRequests");
                 });
 
+            modelBuilder.Entity("RoTam.Domain.JobAlert", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EmailedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SavedSearchId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("UserId", "JobId");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("SavedSearchId");
+
+                    b.HasIndex("EmailedAt", "CreatedAt");
+
+                    b.ToTable("JobAlerts");
+                });
+
             modelBuilder.Entity("RoTam.Domain.JobApplication", b =>
                 {
                     b.Property<Guid>("Id")
@@ -497,13 +525,36 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<bool>("CategoryLocked")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<string>("Company")
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("CompanyLogoUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("District")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("EducationLevel")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("EmploymentType")
                         .IsRequired()
@@ -517,13 +568,28 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<DateTime>("FirstSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("HubJobId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("HubRevision")
+                        .HasColumnType("bigint");
+
                     b.Property<bool>("InTurkey")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsHidden")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsVerified")
                         .HasColumnType("boolean");
 
                     b.Property<DateTime>("LastVerifiedAt")
@@ -536,6 +602,9 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("MaximumSalary")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid?>("MergedIntoId")
+                        .HasColumnType("uuid");
 
                     b.Property<int?>("MinimumExperienceMonths")
                         .HasColumnType("integer");
@@ -565,6 +634,10 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                     b.Property<string>("Sector")
                         .HasColumnType("text");
 
+                    b.Property<string>("Seniority")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<Guid>("SourceId")
                         .HasColumnType("uuid");
 
@@ -578,7 +651,16 @@ namespace RoTam.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("FirstSeenAt");
+
+                    b.HasIndex("HubJobId")
+                        .IsUnique();
+
+                    b.HasIndex("MergedIntoId");
+
                     b.HasIndex("IsActive", "ApplicationDeadline");
+
+                    b.HasIndex("IsActive", "PublishedAt");
 
                     b.HasIndex("SourceId", "ExternalId")
                         .IsUnique();
@@ -670,6 +752,9 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<bool>("HubManaged")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("boolean");
 
@@ -705,6 +790,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             AllowedHost = "remotive.com",
                             Code = "remotive",
                             FeedUrl = "https://remotive.com/api/remote-jobs?limit=50",
+                            HubManaged = true,
                             IsEnabled = true,
                             Mode = "AuthorizedApi",
                             Name = "Remotive Uzaktan İlanlar",
@@ -716,6 +802,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             AllowedHost = "www.arbeitnow.com",
                             Code = "arbeitnow",
                             FeedUrl = "https://www.arbeitnow.com/api/job-board-api",
+                            HubManaged = true,
                             IsEnabled = true,
                             Mode = "AuthorizedApi",
                             Name = "Arbeitnow Teknoloji & Uzaktan İlanlar",
@@ -726,6 +813,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             Id = new Guid("20000000-0000-0000-0000-000000000003"),
                             AllowedHost = "www.resmigazete.gov.tr",
                             Code = "resmi-gazete",
+                            HubManaged = false,
                             IsEnabled = false,
                             Mode = "AuthorizedApi",
                             Name = "Resmî Gazete Personel Duyuruları (RSS)",
@@ -737,6 +825,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             AllowedHost = "jobicy.com",
                             Code = "jobicy",
                             FeedUrl = "https://jobicy.com/api/v2/remote-jobs?count=50",
+                            HubManaged = true,
                             IsEnabled = true,
                             Mode = "AuthorizedApi",
                             Name = "Jobicy Uzaktan İlanlar",
@@ -748,6 +837,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             AllowedHost = "himalayas.app",
                             Code = "himalayas",
                             FeedUrl = "https://himalayas.app/jobs/api?limit=50",
+                            HubManaged = true,
                             IsEnabled = true,
                             Mode = "AuthorizedApi",
                             Name = "Himalayas Teknoloji İlanları",
@@ -758,6 +848,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             Id = new Guid("20000000-0000-0000-0000-000000000006"),
                             AllowedHost = "www.linkedin.com",
                             Code = "linkedin",
+                            HubManaged = true,
                             IsEnabled = false,
                             Mode = "AuthorizedApi",
                             Name = "LinkedIn İş İlanları (Resmi Partner API)",
@@ -768,6 +859,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             Id = new Guid("20000000-0000-0000-0000-000000000007"),
                             AllowedHost = "www.iskur.gov.tr",
                             Code = "iskur",
+                            HubManaged = true,
                             IsEnabled = false,
                             Mode = "AuthorizedApi",
                             Name = "İŞKUR İş İlanları (Kurumsal API)",
@@ -778,6 +870,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             Id = new Guid("20000000-0000-0000-0000-000000000008"),
                             AllowedHost = "www.kariyer.net",
                             Code = "kariyer-net",
+                            HubManaged = true,
                             IsEnabled = false,
                             Mode = "AuthorizedApi",
                             Name = "Kariyer.net (İş Ortağı API)",
@@ -788,6 +881,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             Id = new Guid("20000000-0000-0000-0000-000000000009"),
                             AllowedHost = "kamuilan.sbb.gov.tr",
                             Code = "kamu-ilan",
+                            HubManaged = false,
                             IsEnabled = true,
                             Mode = "Manual",
                             Name = "Kamu İlan Portalı",
@@ -798,6 +892,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             Id = new Guid("20000000-0000-0000-0000-000000000010"),
                             AllowedHost = "jobs.smartrecruiters.com",
                             Code = "smartrecruiters-tr",
+                            HubManaged = true,
                             IsEnabled = true,
                             Mode = "AuthorizedApi",
                             Name = "Şirket kariyer sayfaları (SmartRecruiters)",
@@ -808,6 +903,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             Id = new Guid("20000000-0000-0000-0000-000000000011"),
                             AllowedHost = "jobs.lever.co",
                             Code = "lever-tr",
+                            HubManaged = true,
                             IsEnabled = true,
                             Mode = "AuthorizedApi",
                             Name = "Şirket kariyer sayfaları (Lever)",
@@ -818,6 +914,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             Id = new Guid("20000000-0000-0000-0000-000000000012"),
                             AllowedHost = "tr.jooble.org",
                             Code = "jooble-tr",
+                            HubManaged = true,
                             IsEnabled = true,
                             Mode = "AuthorizedApi",
                             Name = "Jooble Türkiye",
@@ -828,6 +925,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             Id = new Guid("20000000-0000-0000-0000-000000000013"),
                             AllowedHost = "job-boards.greenhouse.io",
                             Code = "greenhouse-tr",
+                            HubManaged = true,
                             IsEnabled = true,
                             Mode = "AuthorizedApi",
                             Name = "Şirket kariyer sayfaları (Greenhouse)",
@@ -838,6 +936,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             Id = new Guid("20000000-0000-0000-0000-000000000014"),
                             AllowedHost = "jobs.ashbyhq.com",
                             Code = "ashby-tr",
+                            HubManaged = true,
                             IsEnabled = true,
                             Mode = "AuthorizedApi",
                             Name = "Şirket kariyer sayfaları (Ashby)",
@@ -848,6 +947,7 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             Id = new Guid("20000000-0000-0000-0000-000000000015"),
                             AllowedHost = "rotam-web.onrender.com",
                             Code = "isveren",
+                            HubManaged = false,
                             IsEnabled = true,
                             Mode = "Manual",
                             Name = "İşverenden doğrudan",
@@ -858,11 +958,48 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             Id = new Guid("20000000-0000-0000-0000-000000000016"),
                             AllowedHost = "apply.workable.com",
                             Code = "workable-tr",
+                            HubManaged = true,
                             IsEnabled = true,
                             Mode = "AuthorizedApi",
                             Name = "Şirket kariyer sayfaları (Workable)",
                             TargetKind = "Private"
                         });
+                });
+
+            modelBuilder.Entity("RoTam.Domain.JobSourceLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SourceCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("SourceName")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("SourceCode", "IsActive");
+
+                    b.ToTable("JobSourceLinks");
                 });
 
             modelBuilder.Entity("RoTam.Domain.JobSubmission", b =>
@@ -941,6 +1078,24 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                     b.HasIndex("Status", "CreatedAt");
 
                     b.ToTable("JobSubmissions");
+                });
+
+            modelBuilder.Entity("RoTam.Domain.JobView", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("UserId", "Day", "JobId");
+
+                    b.HasIndex("Day");
+
+                    b.ToTable("JobViews");
                 });
 
             modelBuilder.Entity("RoTam.Domain.KpssExamScore", b =>
@@ -1212,6 +1367,27 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000001"),
+                            Feature = "job_views"
+                        },
+                        new
+                        {
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000001"),
+                            Feature = "saved_jobs"
+                        },
+                        new
+                        {
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000001"),
+                            Feature = "saved_searches",
+                            MonthlyQuota = 3
+                        },
+                        new
+                        {
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000001"),
+                            Feature = "email_weekly"
+                        },
+                        new
+                        {
                             PlanId = new Guid("10000000-0000-0000-0000-000000000002"),
                             Feature = "career_matching",
                             MonthlyQuota = 50
@@ -1226,6 +1402,27 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             PlanId = new Guid("10000000-0000-0000-0000-000000000002"),
                             Feature = "cv_analysis",
                             MonthlyQuota = 30
+                        },
+                        new
+                        {
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000002"),
+                            Feature = "job_views"
+                        },
+                        new
+                        {
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000002"),
+                            Feature = "saved_jobs"
+                        },
+                        new
+                        {
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000002"),
+                            Feature = "saved_searches",
+                            MonthlyQuota = 10
+                        },
+                        new
+                        {
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000002"),
+                            Feature = "email_weekly"
                         },
                         new
                         {
@@ -1258,6 +1455,11 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                             PlanId = new Guid("10000000-0000-0000-0000-000000000002"),
                             Feature = "ai_chat",
                             MonthlyQuota = 50
+                        },
+                        new
+                        {
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000002"),
+                            Feature = "email_daily"
                         },
                         new
                         {
@@ -1279,6 +1481,27 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         new
                         {
                             PlanId = new Guid("10000000-0000-0000-0000-000000000003"),
+                            Feature = "job_views"
+                        },
+                        new
+                        {
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000003"),
+                            Feature = "saved_jobs"
+                        },
+                        new
+                        {
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000003"),
+                            Feature = "saved_searches",
+                            MonthlyQuota = 50
+                        },
+                        new
+                        {
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000003"),
+                            Feature = "email_weekly"
+                        },
+                        new
+                        {
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000003"),
                             Feature = "kpss_eligibility"
                         },
                         new
@@ -1311,6 +1534,11 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         new
                         {
                             PlanId = new Guid("10000000-0000-0000-0000-000000000003"),
+                            Feature = "email_daily"
+                        },
+                        new
+                        {
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000003"),
                             Feature = "interview"
                         },
                         new
@@ -1322,6 +1550,11 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         {
                             PlanId = new Guid("10000000-0000-0000-0000-000000000003"),
                             Feature = "career_report"
+                        },
+                        new
+                        {
+                            PlanId = new Guid("10000000-0000-0000-0000-000000000003"),
+                            Feature = "email_instant"
                         });
                 });
 
@@ -1647,6 +1880,59 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                     b.ToTable("SavedJobs");
                 });
 
+            modelBuilder.Entity("RoTam.Domain.SavedSearch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Criteria")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("EmailFrequency")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("LastCheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("SavedSearches");
+                });
+
+            modelBuilder.Entity("RoTam.Domain.SearchStat", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Term")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Day", "Term");
+
+                    b.ToTable("SearchStats");
+                });
+
             modelBuilder.Entity("RoTam.Domain.Subscription", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1845,6 +2131,9 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                     b.Property<string>("CareerGoal")
                         .HasColumnType("text");
 
+                    b.Property<string>("Certifications")
+                        .HasColumnType("text");
+
                     b.Property<string>("City")
                         .HasColumnType("text");
 
@@ -1852,6 +2141,9 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("EducationLevel")
+                        .HasColumnType("text");
+
+                    b.Property<string>("EmploymentPreference")
                         .HasColumnType("text");
 
                     b.Property<int?>("ExperienceMonths")
@@ -1867,7 +2159,13 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                     b.Property<string>("Languages")
                         .HasColumnType("text");
 
+                    b.Property<string>("Occupation")
+                        .HasColumnType("text");
+
                     b.Property<string>("Phone")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PreferredSectors")
                         .HasColumnType("text");
 
                     b.Property<decimal?>("SalaryExpectation")
@@ -2184,6 +2482,26 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RoTam.Domain.JobAlert", b =>
+                {
+                    b.HasOne("RoTam.Domain.JobListing", null)
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RoTam.Domain.SavedSearch", null)
+                        .WithMany()
+                        .HasForeignKey("SavedSearchId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("RoTam.Infrastructure.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RoTam.Domain.JobApplication", b =>
                 {
                     b.HasOne("RoTam.Domain.JobReference", null)
@@ -2210,6 +2528,11 @@ namespace RoTam.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("RoTam.Domain.JobListing", b =>
                 {
+                    b.HasOne("RoTam.Domain.JobListing", null)
+                        .WithMany()
+                        .HasForeignKey("MergedIntoId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("RoTam.Domain.JobSource", null)
                         .WithMany()
                         .HasForeignKey("SourceId")
@@ -2241,6 +2564,24 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                     b.HasOne("RoTam.Domain.PublicJobAnnouncement", null)
                         .WithOne()
                         .HasForeignKey("RoTam.Domain.JobReference", "PublicJobId");
+                });
+
+            modelBuilder.Entity("RoTam.Domain.JobSourceLink", b =>
+                {
+                    b.HasOne("RoTam.Domain.JobListing", null)
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RoTam.Domain.JobView", b =>
+                {
+                    b.HasOne("RoTam.Infrastructure.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RoTam.Domain.KpssExamScore", b =>
@@ -2360,6 +2701,15 @@ namespace RoTam.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("RoTam.Infrastructure.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RoTam.Domain.SavedSearch", b =>
+                {
                     b.HasOne("RoTam.Infrastructure.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")

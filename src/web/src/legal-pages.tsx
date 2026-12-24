@@ -13,6 +13,7 @@ const content = {
     title: 'Gizlilik',
     sections: [
       ['Hesap ve profil bilgileri', 'Hesap işlemlerinde e-posta adresi ve kimlik doğrulama bilgileri kullanılır. Profiline eklediğin eğitim, deneyim ve beceri bilgileri kariyer alanında gösterilir.'],
+      ['Favoriler, kayıtlı aramalar ve e-postalar', 'Favori ilanların, kayıtlı aramaların ve sana bildirilen ilanlar hesabında tutulur. İlan e-postası yalnızca senin seçtiğin sıklıkta gönderilir ve her e-postadaki bağlantıyla kapatılır. Günlük sınırı olan paketlerde açtığın ilanlar 30 gün saklanır. Arama istatistikleri kimin aradığını içermez.'],
       ['Oturum bilgileri', 'Oturumu yenilemek için gerekli bir çerez kullanılır. Web istemcisi oturumun geri yüklenebilmesi için tarayıcıda bir oturum işareti tutar.'],
       ['Geliştirme aşaması', 'CV, yapay zekâ ve ödeme sağlayıcıları henüz etkin değildir. Bu hizmetler açılmadan önce veri akışları ve saklama süreleri değerlendirilmelidir.'],
     ],

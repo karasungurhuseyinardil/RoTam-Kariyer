@@ -18,6 +18,10 @@ public sealed class UserProfile
     public string? Languages { get; set; }
     public string? WorkHistory { get; set; }
     public string? SectorExperience { get; set; }
+    public string? Occupation { get; set; }
+    public string? Certifications { get; set; }
+    public string? EmploymentPreference { get; set; }
+    public string? PreferredSectors { get; set; }
 }
 
 public sealed class SubscriptionPlan

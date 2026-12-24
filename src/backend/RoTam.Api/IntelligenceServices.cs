@@ -66,6 +66,7 @@ public sealed class AiGateway(CareerDbContext db, IAiProvider provider, IConfigu
 
 public sealed class MatchService(CareerDbContext db, IAiProvider provider, AiGateway gateway)
 {
+    private const int CandidatePool = 1500;
     private static string JobText(JobListing job)
     {
         var text = job.Title + "\n" + string.Join(", ", job.RequiredSkills) + "\n" + job.Description;
@@ -78,11 +79,10 @@ public sealed class MatchService(CareerDbContext db, IAiProvider provider, AiGat
             ?? throw new AiServiceException(400, "Önce kariyer profilini oluştur.");
         var weights = await db.MatchingConfigurations.AsNoTracking().SingleAsync(x => x.Id == 1, ct);
         var now = DateTime.UtcNow;
-        var jobs = await (from j in db.Jobs.AsNoTracking()
-            join s in db.JobSources.AsNoTracking() on j.SourceId equals s.Id
-            where j.IsActive && s.IsEnabled && (j.ApplicationDeadline == null || j.ApplicationDeadline > now)
-            orderby j.InTurkey descending, j.PublishedAt descending, j.Id
-            select j).Take(200).ToListAsync(ct);
+        // Geniş havuz puanlanır, yalnızca en uygun 200 ilan saklanır.
+        var pool = await db.OpenJobs(now).OrderByDescending(j => j.InTurkey).ThenByDescending(j => j.PublishedAt).ThenBy(j => j.Id).Take(CandidatePool).ToListAsync(ct);
+        var jobs = pool.Select(j => (Job: j, Result: HybridMatcher.Evaluate(profile, j, weights)))
+            .OrderByDescending(x => x.Result.Score * Math.Min(1, x.Result.Coverage / 40)).ThenByDescending(x => x.Job.PublishedAt).Take(200).Select(x => x.Job).ToList();
         var vectors = new Dictionary<Guid, double>();
         if (semantic && jobs.Count > 0)
         {
@@ -90,8 +90,7 @@ public sealed class MatchService(CareerDbContext db, IAiProvider provider, AiGat
                 .Where(s => !string.IsNullOrWhiteSpace(s)));
             if (string.IsNullOrWhiteSpace(profileText)) throw new AiServiceException(400, "Anlamsal eşleştirme için beceri veya hedef bilgisi gerekli.");
             profileText = AiPrivacy.Redact(profileText[..Math.Min(12000, profileText.Length)]);
-            var candidates = jobs.Select(j => (Job: j, Score: HybridMatcher.Evaluate(profile, j, weights).Score))
-                .OrderByDescending(x => x.Score).Take(30).Select(x => x.Job).ToList();
+            var candidates = jobs.Take(30).ToList();
             var model = provider.Id + ":" + provider.EmbeddingModel;
             if (model.Length > 160) throw new AiServiceException(503, "Embedding modeli adı çok uzun.");
             var ids = candidates.Select(j => j.Id).ToArray();

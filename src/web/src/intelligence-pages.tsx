@@ -83,14 +83,15 @@ export function CvPage() {
 }
 
 type Component = { name: string; score: number | null; weight: number; explanation: string }
-type Match = { id: string; title: string; company: string; weightVersion: number; calculatedAt: string
+type Match = { id: string; title: string; company: string; companyLogoUrl: string | null; location: string; workModel: string; level: string; limitedData: boolean; weightVersion: number; calculatedAt: string
   result: { score: number; coverage: number; matchedSkills: string[]; missingSkills: string[]; components: Component[]; semanticUsed: boolean } }
 export function MatchesPage() {
   const client = useQueryClient()
   const [semantic, setSemantic] = useState(false)
   const [page, setPage] = useState(1)
+  const [minScore, setMinScore] = useState(0)
   const [explanation, setExplanation] = useState<{ id: string; text: string } | null>(null)
-  const matches = useQuery({ queryKey: ['matches', page], queryFn: () => api<Match[]>('/me/matches?page=' + page), retry: false })
+  const matches = useQuery({ queryKey: ['matches', page, minScore], queryFn: () => api<Match[]>(`/me/matches?page=${page}&minScore=${minScore}`), retry: false })
   const refresh = useMutation({ mutationFn: () => api<{ count: number }>('/me/matches/refresh', {
     method: 'POST', body: JSON.stringify({ semantic }),
   }), onSuccess: () => { setPage(1); client.invalidateQueries({ queryKey: ['matches'] }) } })
@@ -102,10 +103,13 @@ export function MatchesPage() {
       <button className="button primary" disabled={refresh.isPending} onClick={() => refresh.mutate()}><RefreshCw size={16} /> {refresh.isPending ? 'Hesaplanıyor…' : 'Eşleşmeleri hesapla'}</button>
       {refresh.isError && <div className="error-box">{errorText(refresh.error)}</div>}
     </div>
+    <div className="job-tabs" role="group" aria-label="Uyum düzeyi" style={{ marginTop: 18 }}>{([[0, 'Tümü'], [95, 'Çok yüksek (95+)'], [80, 'Yüksek (80+)'], [60, 'Orta ve üstü (60+)']] as const).map(([value, label]) =>
+      <button type="button" key={value} aria-pressed={minScore === value} className={minScore === value ? 'selected' : ''} onClick={() => { setMinScore(value); setPage(1) }}>{label}</button>)}</div>
     {matches.isPending ? <div className="skeleton" /> : matches.isError ? <AccessError error={matches.error} retry={() => matches.refetch()} /> :
-      matches.data.length === 0 ? <div className="empty-state"><h2>Henüz eşleşme yok</h2><p>Profilini tamamlayıp eşleşmeleri hesaplayabilirsin.</p></div> :
-      <div className="job-list">{matches.data.map(m => <article className="dashboard-card" key={m.id}><div className="job-source">Uyum %{m.result.score}</div>
-        <h2>{m.title}</h2><p>{m.company} · Veri kapsamı %{m.result.coverage}</p>
+      matches.data.length === 0 ? <div className="empty-state"><h2>{minScore ? 'Bu düzeyde eşleşme yok' : 'Henüz eşleşme yok'}</h2><p>{minScore ? 'Daha düşük bir düzey seçebilir veya profilini tamamlayabilirsin.' : 'Profilini tamamlayıp eşleşmeleri hesaplayabilirsin.'}</p></div> :
+      <div className="job-list">{matches.data.map(m => <article className="dashboard-card" key={m.id}><div className="job-source">Uyum %{m.result.score} · {m.level}</div>
+        <h2>{m.title}</h2><p>{m.company} · {m.location}{m.workModel !== 'Belirtilmedi' && ' · ' + m.workModel}</p>
+        {m.limitedData && <p className="muted">Puan sınırlı bilgiye dayanıyor (veri kapsamı %{m.result.coverage}). Eksik bilgiler puanı düşürmez, <Link className="text-link" to="/panel/profil">profilini tamamlarsan</Link> sonuç netleşir.</p>}
         <ul className="check-list">{m.result.components.map(c => <li key={c.name}><b>{c.name}</b> · {c.score === null ? 'Veri yok' : '%' + c.score} · ağırlık {c.weight} — {c.explanation}</li>)}</ul>
         <p>Eşleşen beceriler · {m.result.matchedSkills.join(', ') || 'Yok'}</p><p>Eksik beceriler · {m.result.missingSkills.join(', ') || 'Yok'}</p>
         <div className="inline-actions"><Link className="text-link" to={'/ilanlar/ozel/' + m.id}>İlanı aç</Link>

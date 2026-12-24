@@ -36,6 +36,7 @@ public static class SubmissionRules
         SourceId = sourceId, ExternalId = submission.Id.ToString(), Title = submission.Title, Company = submission.Company,
         Description = submission.Description, Location = submission.City, SalaryRange = submission.SalaryRange,
         EmploymentType = submission.EmploymentType, WorkModel = submission.WorkModel, Category = submission.Category, InTurkey = true,
+        City = TurkishPlaces.FindProvince(submission.City), Seniority = JobLabels.SeniorityFromTitle(submission.Title),
         ApplyContact = submission.ApplyContact, PublishedAt = now, LastVerifiedAt = now, ApplicationDeadline = now.AddDays(30), IsActive = true
     };
 }

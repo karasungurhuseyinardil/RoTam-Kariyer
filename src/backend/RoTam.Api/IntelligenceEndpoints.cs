@@ -141,18 +141,18 @@ public static class IntelligenceEndpoints
         });
         matching.MapPost("/matches/refresh", async (MatchRefreshInput input, ClaimsPrincipal user, MatchService service, CancellationToken ct) =>
             Results.Ok(new { count = await service.Refresh(user.UserId(), input.Semantic, ct) }));
-        matching.MapGet("/matches", async (ClaimsPrincipal user, CareerDbContext db, int? page, int? size, CancellationToken ct) =>
+        matching.MapGet("/matches", async (ClaimsPrincipal user, CareerDbContext db, int? page, int? size, double? minScore, CancellationToken ct) =>
         {
             if (page is < 1 or > 1000 || size is < 1 or > 100) return Error(400, "Sayfalama değerlerini kontrol edin.");
             var now = DateTime.UtcNow;
             var query = from m in db.JobMatches.AsNoTracking()
-                join j in db.Jobs.AsNoTracking() on m.JobId equals j.Id
-                join s in db.JobSources.AsNoTracking() on j.SourceId equals s.Id
-                where m.UserId == user.UserId() && j.IsActive && s.IsEnabled && (j.ApplicationDeadline == null || j.ApplicationDeadline > now)
+                join j in db.OpenJobs(now) on m.JobId equals j.Id
+                where m.UserId == user.UserId() && (minScore == null || m.Score >= minScore)
                 select new { Match = m, Job = j };
             var rows = await query.OrderByDescending(x => x.Match.Score).ThenBy(x => x.Match.JobId)
                 .Skip(((page ?? 1) - 1) * (size ?? 20)).Take(size ?? 20).ToListAsync(ct);
-            return Results.Ok(rows.Select(x => new { x.Job.Id, x.Job.Title, x.Job.Company, x.Match.WeightVersion,
+            return Results.Ok(rows.Select(x => new { x.Job.Id, x.Job.Title, x.Job.Company, x.Job.CompanyLogoUrl, x.Job.Location, x.Job.WorkModel,
+                x.Job.EmploymentType, x.Job.PublishedAt, level = HybridMatcher.Level(x.Match.Score), limitedData = x.Match.Coverage < 40, x.Match.WeightVersion,
                 x.Match.CalculatedAt, result = JsonSerializer.Deserialize<MatchResult>(x.Match.Details) }));
         });
         matching.MapPost("/matches/{id:guid}/explain", async (Guid id, ClaimsPrincipal user, CareerDbContext db,

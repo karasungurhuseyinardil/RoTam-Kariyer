@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, Bell, BriefcaseBusiness, CheckCircle2, CreditCard, Database, LayoutDashboard, Lock, Menu, Plus, RefreshCw, ShieldCheck, Sliders, Users, X } from 'lucide-react'
+import { Activity, BarChart3, Building2, Copy, History, Link2, ListChecks, Radio, Tags, TriangleAlert, Bell, BriefcaseBusiness, CheckCircle2, CreditCard, Database, LayoutDashboard, Lock, Menu, Plus, RefreshCw, ShieldCheck, Sliders, Users, X } from 'lucide-react'
 import { Link, NavLink, Navigate, Outlet } from 'react-router-dom'
 import { api, type AccountSummary } from '../../api'
 import { ThemeToggle } from '../../components'
 import { JobSubmissions } from './JobSubmissions'
+import { PlanFeatures } from './PlanFeatures'
 import { MembershipControl, type Membership } from './MembershipControl'
 
 type DashboardStats = {
@@ -17,7 +18,7 @@ type AdminPlan = {
   prices: { id: string; period: string; amount: number; currency: string; isActive: boolean }[]
   features: { feature: string; monthlyQuota: number | null }[]
 }
-type JobSource = { id: string; code: string; name: string; allowedHost: string; feedUrl: string | null; targetKind: string; mode: string; isEnabled: boolean; lastSyncAt: string | null; lastSyncStatus: string | null }
+type JobSource = { id: string; code: string; name: string; allowedHost: string; feedUrl: string | null; targetKind: string; mode: string; isEnabled: boolean; hubManaged: boolean; lastSyncAt: string | null; lastSyncStatus: string | null }
 type MatchingConfig = { version: number; skills: number; experience: number; description: number; location: number; sector: number; expectations: number }
 type AiConfig = { providerId: string; providerName: string; configured: boolean; model: string | null; embeddingModel: string | null; monthlyRequestLimit: number }
 
@@ -37,8 +38,19 @@ function AdminLayout() {
     { to: '/admin', label: 'Özet', icon: LayoutDashboard, end: true },
     { to: '/admin/kullanicilar', label: 'Kullanıcılar', icon: Users },
     { to: '/admin/paketler', label: 'Paket & Fiyatlar', icon: CreditCard },
-    { to: '/admin/ilanlar', label: 'İlan & Kaynaklar', icon: BriefcaseBusiness },
+    { to: '/admin/ilanlar', label: 'Kamu, başvuru & manuel ilan', icon: BriefcaseBusiness },
     { to: '/admin/yapilandirma', label: 'AI, Eşleştirme & Loglar', icon: Sliders },
+  ]
+  const jobLinks = [
+    { to: '/admin/is-ilanlari/ilanlar', label: 'İlan Yönetimi', icon: ListChecks },
+    { to: '/admin/is-ilanlari/kaynaklar', label: 'İlan Kaynakları', icon: Radio },
+    { to: '/admin/is-ilanlari/gecmis', label: 'Veri Toplama Geçmişi', icon: History },
+    { to: '/admin/is-ilanlari/entegrasyonlar', label: 'Entegrasyon Durumları', icon: Link2 },
+    { to: '/admin/is-ilanlari/duplicate', label: 'Duplicate İlanlar', icon: Copy },
+    { to: '/admin/is-ilanlari/sirketler', label: 'Şirket Yönetimi', icon: Building2 },
+    { to: '/admin/is-ilanlari/kategoriler', label: 'İlan Kategorileri', icon: Tags },
+    { to: '/admin/is-ilanlari/hatalar', label: 'Sistem Hata Kayıtları', icon: TriangleAlert },
+    { to: '/admin/is-ilanlari/istatistikler', label: 'İlan İstatistikleri', icon: BarChart3 },
   ]
   return <div className="member-shell">
     <aside className={'member-sidebar ' + (menu ? 'expanded' : '')}>
@@ -50,6 +62,9 @@ function AdminLayout() {
         <div className="sidebar-label">YÖNETİM</div>
         <nav className="member-nav" onClick={() => setMenu(false)}>{links.map(({ to, label, icon: Icon, end }) =>
           <NavLink end={end} key={to} to={to}><Icon size={19} /> {label}</NavLink>)}</nav>
+        <div className="sidebar-label">İŞ İLANLARI YÖNETİMİ</div>
+        <nav className="member-nav" onClick={() => setMenu(false)}>{jobLinks.map(({ to, label, icon: Icon }) =>
+          <NavLink key={to} to={to}><Icon size={19} /> {label}</NavLink>)}</nav>
         <div className="sidebar-label">GEÇİŞ</div>
         <nav className="member-nav"><Link to="/panel">Üye paneline dön</Link></nav>
       </div>
@@ -163,7 +178,7 @@ export function AdminPlansPage() {
               </button>
             </div>
           })}
-          {p.features.length > 0 && <small className="muted">Özellikler: {p.features.map(f => `${f.feature}${f.monthlyQuota !== null ? ` (${f.monthlyQuota}/ay)` : ''}`).join(', ')}</small>}
+          <PlanFeatures planId={p.id} features={p.features} />
         </article>)}
         {updatePrice.isError && <div className="error-box">{updatePrice.error.message}</div>}
         <section className="profile-form form-stack">
@@ -190,6 +205,9 @@ export function AdminJobsPage() {
   const sources = useQuery({ queryKey: ['admin', 'sources'], queryFn: () => api<JobSource[]>('/admin/sources'), retry: false })
   const jobs = useQuery({ queryKey: ['admin', 'jobs'], queryFn: () => api<{ id: string; title: string; company: string; isActive: boolean }[]>('/admin/jobs'), retry: false })
   const pubJobs = useQuery({ queryKey: ['admin', 'public-jobs'], queryFn: () => api<{ id: string; title: string; institution: string; isActive: boolean }[]>('/admin/public-jobs'), retry: false })
+
+  const stats = useQuery({ queryKey: ['admin', 'job-stats'], queryFn: () => api<{ hubConfigured: boolean }>('/admin/job-stats'), retry: false })
+  const hubConfigured = stats.data?.hubConfigured === true
 
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
@@ -293,7 +311,9 @@ export function AdminJobsPage() {
         </div>
         {syncAll.isSuccess && <div className="success-box"><CheckCircle2 size={17} /> {syncAll.data.queued} etkin kaynak senkronizasyon kuyruğuna alındı.</div>}
         {syncSource.isSuccess && <div className="success-box"><CheckCircle2 size={17} /> Kaynak senkronizasyon kuyruğuna alındı.</div>}
-        {sources.data?.map(s => <div className="history-row" key={s.id}>
+        {hubConfigured && <p className="muted">Özel sektör kaynakları ilan servisinden yönetiliyor. <Link className="text-link" to="/admin/is-ilanlari/kaynaklar">İlan Kaynakları</Link></p>}
+        {toggleSource.isError && <div className="error-box" role="alert">{toggleSource.error.message}</div>}
+        {sources.data?.filter(s => !(hubConfigured && s.hubManaged)).map(s => <div className="history-row" key={s.id}>
           <strong>{s.name} ({s.code})</strong>
           <span>{s.allowedHost} · {s.targetKind} · {s.mode} · {s.lastSyncStatus || 'Beklemede'}</span>
           <div className="inline-actions">

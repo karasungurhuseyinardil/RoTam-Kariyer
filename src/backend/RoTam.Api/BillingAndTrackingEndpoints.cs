@@ -20,11 +20,8 @@ public static class BillingAndTrackingEndpoints
         var now = DateTime.UtcNow;
         if (kind == JobKind.Private)
         {
-            var exists = await (from j in db.Jobs.AsNoTracking()
-                join s in db.JobSources.AsNoTracking() on j.SourceId equals s.Id
-                where j.Id == jobId && j.IsActive && s.IsEnabled && (j.ApplicationDeadline == null || j.ApplicationDeadline > now)
-                select j.Id).AnyAsync(ct);
-            if (!exists) return null;
+            jobId = await db.CanonicalJobId(jobId, ct);
+            if (!await db.OpenJobs(now).AnyAsync(j => j.Id == jobId, ct)) return null;
             var existing = await db.JobReferences.SingleOrDefaultAsync(r => r.PrivateJobId == jobId, ct);
             if (existing is not null) return existing;
             var created = new JobReference { Kind = JobKind.Private, PrivateJobId = jobId };
@@ -50,21 +47,8 @@ public static class BillingAndTrackingEndpoints
     {
         var api = app.MapGroup("/api/v1");
 
-        api.MapGet("/features", (FeatureStatus status) => Results.Ok(new[]
-        {
-            new { code = "profile", name = "Kariyer profili", category = "Temel", description = "Kariyer profili oluşturma ve kaydetme" },
-            new { code = "career_matching", name = "AI iş eşleştirme", category = "AI", description = "Hibrit beceri, deneyim ve anlamsal iş eşleştirme" },
-            new { code = "cv_analysis", name = "CV analizi", category = "AI", description = "Şifreli CV saklama ve AI tabanlı profil çıkarımı" },
-            new { code = "kpss_eligibility", name = "KPSS uygunluk analizi", category = "Kamu", description = "KPSS puan, öğrenim ve nitelik kodu uygunluk kontrolü" },
-            new { code = "applications", name = "Başvuru takip sistemi", category = "Takip", description = "Başvuruları aşama ve notlarla takip etme" },
-            new { code = "roadmap", name = "Kariyer yol haritası", category = "AI", description = "Eksik becerilere göre adım adım gelişim planı" },
-            new { code = "ai_chat", name = "RoTam AI asistan", category = "AI", description = "Kişiselleştirilmiş yapay zekâ kariyer danışmanı" },
-            new { code = "whatsapp", name = "WhatsApp asistanı", category = "İletişim", description = "Doğrulanmış WhatsApp üzerinden kariyer asistanı" },
-            new { code = "notifications", name = "Yeni ilan bildirimleri", category = "İletişim", description = "Uyumlu özel ve kamu ilanları için akıllı bildirimler" },
-            new { code = "interview", name = "Mülakat simülasyonu", category = "Premium AI", description = "Pozisyona özel mülakat soruları ve geri bildirim" },
-            new { code = "advanced_filters", name = "Gelişmiş ilan filtreleme", category = "Keşif", description = "Çalışma modeli, maaş aralığı ve beceri bazlı gelişmiş arama" },
-            new { code = "career_report", name = "Detaylı kariyer raporu", category = "Premium AI", description = "Profil, piyasa ve KPSS özet kariyer değerlendirme raporu" }
-        }.Select(f => new { f.code, f.name, f.category, f.description, available = status.IsAvailable(f.code) })));
+        api.MapGet("/features", (FeatureStatus status) => Results.Ok(PlanCatalog.All
+            .Select(f => new { f.Code, f.Name, f.Category, f.Description, f.Unit, available = status.IsAvailable(f.Code) })));
 
         var me = api.MapGroup("/me").RequireAuthorization();
 
@@ -316,7 +300,7 @@ public static class BillingAndTrackingEndpoints
             return Results.Ok(rows);
         });
 
-        saved.MapPost("", async (SavedJobInput input, ClaimsPrincipal user, CareerDbContext db, CancellationToken ct) =>
+        saved.MapPost("", async (SavedJobInput input, ClaimsPrincipal user, CareerDbContext db, PlanLimits limits, CancellationToken ct) =>
         {
             if (!Enum.IsDefined(input.Kind)) return Problem(400, "Geçersiz ilan türü.");
             var uid = user.UserId();
@@ -324,6 +308,9 @@ public static class BillingAndTrackingEndpoints
             if (reference is null) return Problem(404, "İlan bulunamadı veya artık aktif değil.");
             if (await db.SavedJobs.AnyAsync(s => s.UserId == uid && s.JobReferenceId == reference.Id, ct))
                 return Results.NoContent();
+            var limit = await limits.Get(user, PlanCatalog.SavedJobs, missingIsUnlimited: true, ct);
+            if (limit.Max is int max && await db.SavedJobs.CountAsync(s => s.UserId == uid, ct) >= max)
+                return Problem(403, $"Paketinle en fazla {max} ilanı favorilerinde tutabilirsin. Yer açmak için bir favoriyi kaldır veya paketini yükselt.");
             var row = new SavedJob { UserId = uid, JobReferenceId = reference.Id };
             db.SavedJobs.Add(row);
             await db.SaveChangesAsync(ct);

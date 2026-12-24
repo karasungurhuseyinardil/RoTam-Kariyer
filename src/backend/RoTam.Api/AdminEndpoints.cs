@@ -135,14 +135,25 @@ public static class AdminEndpoints
             return Results.NoContent();
         });
 
-        admin.MapPost("/sources/sync-all", async (CareerDbContext db, Hangfire.IBackgroundJobClient jobs, IConfiguration config, CancellationToken ct) =>
+        admin.MapPost("/sources/sync-all", async (CareerDbContext db, Hangfire.IBackgroundJobClient jobs, IConfiguration config, JobHubClient hub, CancellationToken ct) =>
         {
             if (!config.GetValue("Jobs:Enabled", true)) return Problem(503, "Arka plan işleyicisi etkin değil.");
-            var ids = await db.JobSources.AsNoTracking()
+            var sources = await db.JobSources.AsNoTracking()
                 .Where(s => s.IsEnabled && s.Mode == JobSourceMode.AuthorizedApi)
-                .Select(s => s.Id).ToListAsync(ct);
-            foreach (var id in ids) jobs.Enqueue<JobSyncWorker>(w => w.Run(id, CancellationToken.None));
-            return Results.Accepted(value: new { queued = ids.Count });
+                .Select(s => new { s.Id, s.Code, s.HubManaged }).ToListAsync(ct);
+            var queued = 0;
+            foreach (var source in sources)
+            {
+                if (source.HubManaged && hub.IsConfigured)
+                {
+                    // Zaten çalışan veya o an eşitlenemeyen kaynak diğerlerini durdurmaz.
+                    try { await hub.Execute(HttpMethod.Post, $"/sources/{source.Code}/sync", null, ct); }
+                    catch (JobHubException e) when (e.Status == 409) { continue; }
+                }
+                else jobs.Enqueue<JobSyncWorker>(w => w.Run(source.Id, CancellationToken.None));
+                queued++;
+            }
+            return Results.Accepted(value: new { queued });
         });
 
         admin.MapPost("/users/{id:guid}/lockout", async (Guid id, LockUserInput input, ClaimsPrincipal actor, UserManager<AppUser> users, CareerDbContext db, CancellationToken ct) =>
@@ -203,11 +214,15 @@ public static class AdminEndpoints
             if (!await db.Plans.AnyAsync(p => p.Id == planId, ct)) return Results.NotFound();
             if (input.Features.Any(f => string.IsNullOrWhiteSpace(f.Feature) || f.MonthlyQuota < 0))
                 return Problem(400, "Özellik adı ve kota değerlerini kontrol edin.");
+            if (input.Features.FirstOrDefault(f => PlanCatalog.All.All(c => c.Code != f.Feature.Trim())) is { } unknown)
+                return Problem(400, $"Tanınmayan özellik: {unknown.Feature}");
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             await db.Features.Where(f => f.PlanId == planId).ExecuteDeleteAsync(ct);
             foreach (var item in input.Features.DistinctBy(f => f.Feature.Trim()))
                 db.Features.Add(new PlanFeature { PlanId = planId, Feature = item.Feature.Trim(), MonthlyQuota = item.MonthlyQuota });
             AddAudit(db, actor, "PlanFeaturesUpdated", "Plan", planId.ToString(), $"Plan özellikleri güncellendi ({input.Features.Length} özellik).");
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             await cache.RemoveAsync("public:plans", ct);
             return Results.NoContent();
         });
@@ -230,14 +245,15 @@ public static class AdminEndpoints
         admin.MapGet("/jobs", async (CareerDbContext db, int? page, CancellationToken ct) =>
         {
             var p = Math.Max(1, page ?? 1);
-            return Results.Ok(await db.Jobs.AsNoTracking().OrderByDescending(j => j.PublishedAt).Skip((p - 1) * 20).Take(20)
+            return Results.Ok(await db.Jobs.AsNoTracking().Where(j => !j.IsDeleted && j.MergedIntoId == null).OrderByDescending(j => j.PublishedAt).Skip((p - 1) * 20).Take(20)
                 .Select(j => new { j.Id, j.Title, j.Company, j.Location, j.IsActive, j.ApplicationDeadline, j.LastVerifiedAt }).ToListAsync(ct));
         });
 
-        admin.MapPatch("/jobs/{id:guid}/active", async (Guid id, ActiveToggleInput input, ClaimsPrincipal actor, CareerDbContext db, CancellationToken ct) =>
+        admin.MapPatch("/jobs/{id:guid}/active", async (Guid id, ActiveToggleInput input, ClaimsPrincipal actor, CareerDbContext db, JobHubClient hub, CancellationToken ct) =>
         {
-            var changed = await db.Jobs.Where(j => j.Id == id).ExecuteUpdateAsync(s => s.SetProperty(j => j.IsActive, input.IsActive).SetProperty(j => j.IsHidden, !input.IsActive), ct);
-            if (changed == 0) return Results.NotFound();
+            var job = await db.Jobs.SingleOrDefaultAsync(j => j.Id == id && !j.IsDeleted && j.MergedIntoId == null, ct);
+            if (job is null) return Results.NotFound();
+            await AdminJobEndpoints.SetVisible(db, hub, job, input.IsActive, ct);
             AddAudit(db, actor, "JobActiveToggled", "JobListing", id.ToString(), $"Özel ilan aktiflik={input.IsActive}");
             await db.SaveChangesAsync(ct);
             return Results.NoContent();

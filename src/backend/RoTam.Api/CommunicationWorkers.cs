@@ -181,12 +181,9 @@ public sealed class JobNotificationWorker(CareerDbContext db)
             orderby p.UserId
             select p.UserId;
         var weights = await db.MatchingConfigurations.AsNoTracking().SingleAsync(c => c.Id == 1, ct);
-        var jobs = await (from j in db.Jobs.AsNoTracking()
-            join source in db.JobSources.AsNoTracking() on j.SourceId equals source.Id
-            where j.IsActive && source.IsEnabled && j.PublishedAt > now.AddDays(-7)
-                && (j.ApplicationDeadline == null || j.ApplicationDeadline > now)
-            orderby j.InTurkey descending, j.PublishedAt descending
-            select j).Take(200).ToListAsync(ct);
+        var week = now.AddDays(-7);
+        var jobs = await db.OpenJobs(now).Where(j => j.PublishedAt > week)
+            .OrderByDescending(j => j.InTurkey).ThenByDescending(j => j.PublishedAt).Take(200).ToListAsync(ct);
         var publicJobs = await (from j in db.PublicJobs.AsNoTracking()
             join source in db.JobSources.AsNoTracking() on j.SourceId equals source.Id
             where j.IsActive && source.IsEnabled && j.StartDate > now.AddDays(-7) && j.StartDate <= now && j.ApplicationDeadline > now

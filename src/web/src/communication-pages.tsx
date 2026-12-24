@@ -58,6 +58,7 @@ export function NotificationsPage() {
         <><label className="check-label"><input type="checkbox" checked={choice ?? prefs.data.jobAlerts} onChange={e => setChoice(e.target.checked)} /> Uygun yeni ilanlar için panel bildirimi al</label>
           <button className="button secondary" disabled={choice === null || save.isPending} onClick={() => { if (choice !== null) save.mutate(choice) }}>Tercihi kaydet</button></>}
       {save.isError && <div className="error-box">{message(save.error)}</div>}
+      <p className="muted">E-posta sıklığını (anlık, günlük, haftalık) her kayıtlı araman için ayrı seçebilirsin. <Link className="text-link" to="/panel/kayitli-aramalar">Kayıtlı aramalarım</Link></p>
     </section>
     {list.isPending ? <div className="skeleton" /> : list.isError ? <div className="error-box">{message(list.error)}</div> :
       list.data.length === 0 ? <div className="empty-state"><h2>Bildirim yok</h2><p>Yeni bildirimlerin burada görünecek.</p></div> :

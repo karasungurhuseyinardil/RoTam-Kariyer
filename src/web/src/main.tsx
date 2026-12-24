@@ -17,6 +17,8 @@ import { WhatsAppPage, NotificationsPage } from './communication-pages'
 import { SavedJobsPage, ApplicationsPage, CareerToolsPage } from './features/tracking/TrackingPages'
 import { FeaturesPage, BillingHistoryPage, AccountSettingsPage } from './features/billing/BillingAndAccountPages'
 import { AdminGuard, AdminDashboardPage, AdminUsersPage, AdminPlansPage, AdminJobsPage, AdminConfigAndLogsPage } from './features/admin/AdminPages'
+import { JobCategoriesPage, JobCompaniesPage, JobDuplicatesPage, JobErrorsPage, JobIntegrationsPage, JobListingsPage, JobSourcesPage, JobStatsPage, JobSyncHistoryPage } from './features/admin/AdminJobPages'
+import { EmailPreferencePage, SavedSearchesPage } from './features/jobs/SavedSearches'
 import './styles.css'
 
 const query = new QueryClient({
@@ -59,6 +61,7 @@ function Site() {
       <Route path="/kayit" element={<AuthPage key="register" mode="register" />} />
       <Route path="/sifremi-unuttum" element={<AuthPage key="forgot" mode="forgot" />} />
       <Route path="/reset-password" element={<AuthPage key="reset" mode="reset" />} />
+      <Route path="/e-posta-tercihi" element={<EmailPreferencePage />} />
       <Route path="/email-verify" element={<VerifyEmail />} />
       <Route path="/kullanim-kosullari" element={<LegalPage kind="terms" />} />
       <Route path="/gizlilik" element={<LegalPage kind="privacy" />} />
@@ -72,6 +75,7 @@ function Site() {
         <Route path="cv" element={<CvPage />} />
         <Route path="eslesmeler" element={<MatchesPage />} />
         <Route path="kayitli-ilanlar" element={<SavedJobsPage />} />
+        <Route path="kayitli-aramalar" element={<SavedSearchesPage />} />
         <Route path="basvurular" element={<ApplicationsPage />} />
         <Route path="gelisim" element={<CareerToolsPage />} />
         <Route path="ai" element={<ChatPage />} />
@@ -84,6 +88,18 @@ function Site() {
         <Route path="kullanicilar" element={<AdminUsersPage />} />
         <Route path="paketler" element={<AdminPlansPage />} />
         <Route path="ilanlar" element={<AdminJobsPage />} />
+        <Route path="is-ilanlari">
+          <Route index element={<Navigate to="ilanlar" replace />} />
+          <Route path="ilanlar" element={<JobListingsPage />} />
+          <Route path="kaynaklar" element={<JobSourcesPage />} />
+          <Route path="gecmis" element={<JobSyncHistoryPage />} />
+          <Route path="entegrasyonlar" element={<JobIntegrationsPage />} />
+          <Route path="duplicate" element={<JobDuplicatesPage />} />
+          <Route path="sirketler" element={<JobCompaniesPage />} />
+          <Route path="kategoriler" element={<JobCategoriesPage />} />
+          <Route path="hatalar" element={<JobErrorsPage />} />
+          <Route path="istatistikler" element={<JobStatsPage />} />
+        </Route>
         <Route path="yapilandirma" element={<AdminConfigAndLogsPage />} />
       </Route>
       <Route path="*" element={<NotFound />} />
