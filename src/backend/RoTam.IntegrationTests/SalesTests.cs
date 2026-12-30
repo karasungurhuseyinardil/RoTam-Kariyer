@@ -120,6 +120,31 @@ public sealed class SalesTests(TestApp app)
         Assert.True(await app.Use(db => db.Notifications.AnyAsync(n => n.UserId == uid && n.ReferenceId == job)));
     }
 
+    [DbFact]
+    public async Task Free_member_gets_new_listings_in_the_daily_mail()
+    {
+        await app.Clean();
+        using var closed = app.WithWebHostBuilder(b => b.UseSetting("Legal:SalesOpen", "false"));
+        var (_, member) = await app.User();
+        var client = closed.CreateClient();
+        client.DefaultRequestHeaders.Authorization = member.DefaultRequestHeaders.Authorization;
+        object Search(string frequency) => new { name = "Deneme", criteria = new { publishedWithinDays = 7 }, emailFrequency = frequency };
+        Assert.False((await client.PostAsJsonAsync("/api/v1/me/saved-searches", Search("Instant"))).IsSuccessStatusCode);
+        await TestApp.Json(await client.PostAsJsonAsync("/api/v1/me/saved-searches", Search("Daily")), HttpStatusCode.Created);
+        await app.AddJob(j => j.Title = "Ücretsiz üyeye yeni ilan");
+
+        async Task Run(Func<JobAlertWorker, Task> work)
+        {
+            await using var scope = closed.Services.CreateAsyncScope();
+            await work(scope.ServiceProvider.GetRequiredService<JobAlertWorker>());
+        }
+        await Run(w => w.Run(default));
+        Assert.Empty(app.Mail.Sent);
+        await Run(w => w.SendDigest(EmailFrequency.Daily, default));
+        await Run(w => w.SendDigest(EmailFrequency.Daily, default));
+        Assert.Contains("Ücretsiz üyeye yeni ilan", Assert.Single(app.Mail.Sent)["textContent"]!.ToString());
+    }
+
     [DbTheory]
     [InlineData("Legal:Seller:Address", " ")]
     [InlineData("Legal:SalesOpen", "false")]
