@@ -132,6 +132,7 @@ public sealed class SalesTests(TestApp app)
         Assert.False((await client.PostAsJsonAsync("/api/v1/me/saved-searches", Search("Instant"))).IsSuccessStatusCode);
         await TestApp.Json(await client.PostAsJsonAsync("/api/v1/me/saved-searches", Search("Daily")), HttpStatusCode.Created);
         await app.AddJob(j => j.Title = "Ücretsiz üyeye yeni ilan");
+        await app.AddJob(j => { j.Title = "Yurt dışı ilanı"; j.Location = "Berlin"; j.City = null; j.InTurkey = false; });
 
         async Task Run(Func<JobAlertWorker, Task> work)
         {
@@ -142,7 +143,17 @@ public sealed class SalesTests(TestApp app)
         Assert.Empty(app.Mail.Sent);
         await Run(w => w.SendDigest(EmailFrequency.Daily, default));
         await Run(w => w.SendDigest(EmailFrequency.Daily, default));
-        Assert.Contains("Ücretsiz üyeye yeni ilan", Assert.Single(app.Mail.Sent)["textContent"]!.ToString());
+        var body = Assert.Single(app.Mail.Sent)["textContent"]!.ToString();
+        Assert.Contains("Ücretsiz üyeye yeni ilan", body);
+        // Ülke seçilmediyse yalnızca Türkiye; yurt dışı açıkça istenince gelir.
+        Assert.DoesNotContain("Yurt dışı ilanı", body);
+        await TestApp.Json(await client.PostAsJsonAsync("/api/v1/me/saved-searches", new { name = "Yurt dışı", criteria = new { inTurkey = false, publishedWithinDays = 7 }, emailFrequency = "Daily" }), HttpStatusCode.Created);
+        await app.AddJob(j => { j.Title = "İstenen yurt dışı ilanı"; j.Location = "Berlin"; j.City = null; j.InTurkey = false; });
+        app.Mail.Sent.Clear();
+        await Run(w => w.Run(default));
+        await Run(w => w.SendDigest(EmailFrequency.Daily, default));
+        body = Assert.Single(app.Mail.Sent)["textContent"]!.ToString();
+        Assert.Contains("İstenen yurt dışı ilanı", body);
     }
 
     [DbTheory]

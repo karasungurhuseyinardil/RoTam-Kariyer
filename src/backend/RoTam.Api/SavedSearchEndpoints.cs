@@ -120,6 +120,8 @@ public sealed class JobAlertWorker(CareerDbContext db, PlanLimits limits, Verifi
             {
                 var criteria = JsonSerializer.Deserialize<JobSearchCriteria>(search.Criteria, SavedSearchEndpoints.Json)!;
                 if (criteria.NeedsAdvanced && !advanced) continue;
+                // Yurt dışı ilanı yalnızca açıkça isteyene gider.
+                criteria = criteria with { InTurkey = criteria.InTurkey ?? true };
                 var now = DateTime.UtcNow;
                 // Bir saatlik örtüşme, o sırada kaydedilmekte olan ilanı kaçırmamak içindir; JobAlerts tekrarını engeller.
                 var from = search.LastCheckedAt.AddHours(-1) > search.CreatedAt ? search.LastCheckedAt.AddHours(-1) : search.CreatedAt;
