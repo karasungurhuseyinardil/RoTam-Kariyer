@@ -70,6 +70,23 @@ public sealed class SalesTests(TestApp app)
     }
 
     [DbFact]
+    public async Task Private_seller_details_are_shown_only_to_the_buyer()
+    {
+        var visitor = app.CreateClient();
+        foreach (var path in new[] { "/api/v1/legal/seller", "/api/v1/legal/sales-contract" })
+        {
+            var text = await visitor.GetStringAsync(path);
+            Assert.Contains("satici@example.com", text);
+            foreach (var hidden in new[] { "1111111111", "Test adresi", "05550000000" }) Assert.DoesNotContain(hidden, text);
+        }
+        var order = $"/api/v1/legal/sales-contract?planPriceId={Price}";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync(order)).StatusCode);
+        var (_, member) = await app.User();
+        var shown = await member.GetStringAsync(order);
+        foreach (var detail in new[] { "1111111111", "Test adresi", "05550000000" }) Assert.Contains(detail, shown);
+    }
+
+    [DbFact]
     public async Task Missing_seller_details_keep_sales_closed()
     {
         using var closed = app.WithWebHostBuilder(b => b.UseSetting("Legal:Seller:Address", " "));

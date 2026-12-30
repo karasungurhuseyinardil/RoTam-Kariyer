@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api } from './api'
 
-type Seller = { name: string; taxId: string; taxOffice: string | null; address: string; phone: string; email: string }
+type Seller = { name: string; email: string }
 type SalesDocument = { title: string; sections: { title: string; text: string }[] }
 export type SalesContract = { complete: boolean; version: string; documents: SalesDocument[] }
 
@@ -63,10 +63,10 @@ function useSeller() {
 function SellerSection({ title, query }: { title: string; query: ReturnType<typeof useSeller> }) {
   const seller = query.data?.seller
   return <section><h2>{title}</h2>
-    {seller ? <p>{seller.name}<br />Vergi kimlik no: {seller.taxId}{seller.taxOffice ? ` (${seller.taxOffice})` : ''}<br />Adres: {seller.address}<br />Telefon: {seller.phone}<br />E-posta: <a className="text-link" href={'mailto:' + seller.email}>{seller.email}</a></p> :
+    {seller ? <p>{seller.name}<br />E-posta: <a className="text-link" href={'mailto:' + seller.email}>{seller.email}</a></p> :
       query.isPending ? <p role="status">Bilgiler yükleniyor…</p> :
       query.isError ? <p>Bilgiler şu anda alınamadı. <button className="button secondary" onClick={() => query.refetch()}>Tekrar dene</button></p> :
-      <p>RoTam Kariyer. Kimlik ve adres bilgileri henüz yayımlanmadı, bu bilgiler tamamlanana kadar ücretli üyelik satılmaz. İletişim: <a className="text-link" href={'mailto:' + fallbackEmail}>{fallbackEmail}</a></p>}
+      <p>RoTam Kariyer. Satıcı bilgileri henüz tamamlanmadı, bu bilgiler tamamlanana kadar ücretli üyelik satılmaz. İletişim: <a className="text-link" href={'mailto:' + fallbackEmail}>{fallbackEmail}</a></p>}
   </section>
 }
 const Lines = ({ text }: { text: string }) => <p style={{ whiteSpace: 'pre-line' }}>{text}</p>
@@ -95,7 +95,7 @@ export function SalesContractPage() {
     <div className="kicker">BİLGİLENDİRME</div><h1>Mesafeli satış sözleşmesi</h1>
     {contract.isPending ? <div className="skeleton" /> :
       contract.isError ? <div className="notice"><p>Sözleşme şu anda alınamadı.</p><button className="button secondary" onClick={() => contract.refetch()}>Tekrar dene</button></div> :
-      !contract.data.complete ? <div className="notice">Satıcı bilgileri henüz yayımlanmadı. Bu bilgiler tamamlanana kadar ücretli üyelik satılmaz.</div> :
+      !contract.data.complete ? <div className="notice">Satıcı bilgileri henüz tamamlanmadı. Bu bilgiler tamamlanana kadar ücretli üyelik satılmaz.</div> :
       <><p className="muted">Sürüm {contract.data.version}. Seçtiğin paketin bilgileri satın alma adımında bu metne eklenir.</p>
         {contract.data.documents.map(d => <article key={d.title}><h2>{d.title}</h2><DocumentView document={d} /></article>)}</>}
     <p><Link className="text-link" to="/iade">İptal ve iade koşulları</Link></p>

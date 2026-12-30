@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace RoTam.Application;
 
-/// <summary>Sözleşmede ve KVKK metninde görünen satıcı. Değerler yalnızca sunucu ayarından gelir, depoda tutulmaz.</summary>
+/// <summary>Satıcı. Vergi numarası, adres ve telefon yalnızca satın alan üyeye gösterilir; değerler sunucu ayarından gelir, depoda tutulmaz.</summary>
 public sealed record SellerInfo(string Name, string TaxId, string? TaxOffice, string Address, string Phone, string Email)
 {
     /// <summary>Mesafeli Sözleşmeler Yönetmeliği m.5/1-b ve c gereği bu alanlar olmadan satış yapılamaz.</summary>
@@ -28,9 +28,12 @@ public static class SalesDocuments
     public static string PriceText(decimal amount, string currency) =>
         amount.ToString("#,##0.00", CultureInfo.GetCultureInfo("tr-TR")) + " " + (currency == "TRY" ? "TL" : currency);
 
+    /// <summary>Sipariş yoksa metin herkese açıktır; satıcının vergi numarası, adresi ve telefonu yazılmaz.</summary>
     public static IReadOnlyList<SalesDocument> Build(SellerInfo seller, SalesOrder? order)
     {
-        var sellerText = $"Ad veya unvan: {seller.Name}\nVergi kimlik numarası: {seller.TaxId}"
+        var sellerText = order is null
+            ? $"Ad veya unvan: {seller.Name}\nE-posta: {seller.Email}\nVergi kimlik numarası, adres ve telefon, satın alma adımında ve alıcıya gönderilen sözleşmede yer alır."
+            : $"Ad veya unvan: {seller.Name}\nVergi kimlik numarası: {seller.TaxId}"
             + (string.IsNullOrWhiteSpace(seller.TaxOffice) ? "" : $"\nVergi dairesi: {seller.TaxOffice}")
             + $"\nAdres: {seller.Address}\nTelefon: {seller.Phone}\nE-posta: {seller.Email}";
         var service = order is null
@@ -44,7 +47,7 @@ public static class SalesDocuments
             + $"\nCaymak için {seller.Email} adresine üyelik e-postasını ve cayma isteğini içeren bir ileti göndermek yeterlidir. Aşağıdaki örnek form da kullanılabilir."
             + $"\nÖdemenin tamamı, bildirimin satıcıya ulaşmasından itibaren {WithdrawalDays} gün içinde ödeme yapılan araca, masraf alınmadan ve tek seferde iade edilir. İade yapılınca üyelik kapanır.";
         const string complaints = "Şikâyet ve itirazlar önce satıcının e-posta adresine iletilebilir. Alıcı, Ticaret Bakanlığı'nın her yıl ilan ettiği parasal sınırlar içinde tüketici hakem heyetine, bu sınırların üstünde dava şartı olan arabuluculuğa başvurduktan sonra tüketici mahkemesine başvurabilir.";
-        var form = $"Kime: {seller.Name}, {seller.Address}, {seller.Email}\nRoTam Kariyer üyeliğime ilişkin sözleşmeden cayma hakkımı kullandığımı bildiririm.\nSipariş tarihi:\nÜyelik e-postası:\nAd soyad:\nTarih:";
+        var form = $"Kime: {seller.Name}, {(order is null ? "" : seller.Address + ", ")}{seller.Email}\nRoTam Kariyer üyeliğime ilişkin sözleşmeden cayma hakkımı kullandığımı bildiririm.\nSipariş tarihi:\nÜyelik e-postası:\nAd soyad:\nTarih:";
         var buyer = order?.BuyerEmail is { Length: > 0 } email
             ? $"Üyelik e-postası: {email}. Alıcının ödeme sırasında Shopier'e verdiği ad ve iletişim bilgileri sipariş kaydında yer alır."
             : "RoTam Kariyer üyesi olan ve satın alma adımını tamamlayan kişi.";

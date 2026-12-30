@@ -40,7 +40,7 @@ describe('satın alma onayı', () => {
 })
 describe('yasal metinler', () => {
   it('KVKK metni veri sorumlusunu sunucudan gösterir', async () => {
-    mockApi({ 'GET /legal/seller': { complete: true, seller: { name: 'Örnek Satıcı', taxId: '1', taxOffice: null, address: 'Adres', phone: '2', email: 'satici@example.com' } } })
+    mockApi({ 'GET /legal/seller': { complete: true, seller: { name: 'Örnek Satıcı', email: 'satici@example.com' } } })
     show(<LegalPage kind="kvkk" />)
     expect(await screen.findByText(/Örnek Satıcı/)).toBeTruthy()
     expect(screen.getByText(/satici@example.com adresine gönder/)).toBeTruthy()
@@ -49,7 +49,7 @@ describe('yasal metinler', () => {
     vi.stubGlobal('scrollTo', () => {})
     mockApi({ 'GET /legal/seller': { complete: false, seller: null }, 'GET /legal/sales-contract': { complete: false, version: 'v1', documents: [] } })
     show(<><LegalPage kind="refund" /><SalesContractPage /></>)
-    expect(await screen.findByText(/henüz yayımlanmadı, bu bilgiler/)).toBeTruthy()
-    expect(await screen.findByText(/Satıcı bilgileri henüz yayımlanmadı/)).toBeTruthy()
+    expect(await screen.findByText(/henüz tamamlanmadı, bu bilgiler/)).toBeTruthy()
+    expect(await screen.findByText(/Satıcı bilgileri henüz tamamlanmadı\. Bu/)).toBeTruthy()
   })
 })

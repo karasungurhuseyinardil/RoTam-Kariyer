@@ -80,17 +80,20 @@ public sealed class SalesTerms(CareerDbContext db, IConfiguration config, Featur
         api.MapGet("/legal/seller", (SalesTerms terms) =>
         {
             var seller = terms.Seller;
-            return Results.Ok(new { complete = seller.IsComplete, seller = seller.IsComplete ? seller : null });
+            return Results.Ok(new { complete = seller.IsComplete, seller = seller.IsComplete ? new { seller.Name, seller.Email } : null });
         });
-        api.MapGet("/legal/sales-contract", async (Guid? planPriceId, ClaimsPrincipal user, SalesTerms terms, CareerDbContext db, CancellationToken ct) =>
+        api.MapGet("/legal/sales-contract", async (Guid? planPriceId, ClaimsPrincipal user, HttpContext http, SalesTerms terms, CareerDbContext db, CancellationToken ct) =>
         {
+            http.Response.Headers.CacheControl = "no-store";
+            // Siparişli metin satıcının kişisel bilgilerini içerir; yalnızca giriş yapmış üye görür.
+            if (planPriceId is not null && user.Identity?.IsAuthenticated != true) return Results.Unauthorized();
             var seller = terms.Seller;
             if (!seller.IsComplete) return Results.Ok(new { complete = false, version = SalesDocuments.Version, documents = Array.Empty<SalesDocument>() });
             IReadOnlyList<SalesDocument>? documents;
             if (planPriceId is { } price)
             {
-                var email = user.Identity?.IsAuthenticated == true
-                    ? await db.Users.AsNoTracking().Where(u => u.Id == user.UserId()).Select(u => u.Email).SingleOrDefaultAsync(ct) : null;
+                var uid = user.UserId();
+                var email = await db.Users.AsNoTracking().Where(u => u.Id == uid).Select(u => u.Email).SingleOrDefaultAsync(ct);
                 documents = await terms.ForPrice(price, email, ct);
                 if (documents is null) return Results.NotFound();
             }
