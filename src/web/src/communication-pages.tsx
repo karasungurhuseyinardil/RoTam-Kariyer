@@ -27,7 +27,7 @@ export function WhatsAppPage() {
       <section className="profile-form form-stack">
         {state.data.linked ? <><div className="success-box">WhatsApp numaran doğrulandı.</div>
           <button className="button secondary" disabled={unlink.isPending} onClick={() => { if (window.confirm('WhatsApp bağlantısı ve sohbet kayıtları silinsin mi?')) unlink.mutate() }}>Bağlantıyı kaldır</button></> :
-          !state.data.configured ? <div className="notice">WhatsApp hizmeti henüz yapılandırılmadı.</div> :
+          !state.data.configured ? <div className="notice">WhatsApp hizmeti kapalı.</div> :
           <><p>Bağlantı için tek kullanımlık kod oluştur. Mesajı kendi WhatsApp hesabından işletme numarasına gönder. Kod 10 dakika geçerlidir.</p>
             <label className="check-label"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
               WhatsApp üzerinden hizmet almayı ve mesajlarımın AI sağlayıcısına iletilebilmesini onaylıyorum.</label>
@@ -58,7 +58,7 @@ export function NotificationsPage() {
         <><label className="check-label"><input type="checkbox" checked={choice ?? prefs.data.jobAlerts} onChange={e => setChoice(e.target.checked)} /> Uygun yeni ilanlar için panel bildirimi al</label>
           <button className="button secondary" disabled={choice === null || save.isPending} onClick={() => { if (choice !== null) save.mutate(choice) }}>Tercihi kaydet</button></>}
       {save.isError && <div className="error-box">{message(save.error)}</div>}
-      <p className="muted">E-posta sıklığını (anlık, günlük, haftalık) her kayıtlı araman için ayrı seçebilirsin. <Link className="text-link" to="/panel/kayitli-aramalar">Kayıtlı aramalarım</Link></p>
+      <p className="muted">E-posta sıklığını her kayıtlı araman için ayrı seçebilirsin. <Link className="text-link" to="/panel/kayitli-aramalar">Kayıtlı aramalarım</Link></p>
     </section>
     {list.isPending ? <div className="skeleton" /> : list.isError ? <div className="error-box">{message(list.error)}</div> :
       list.data.length === 0 ? <div className="empty-state"><h2>Bildirim yok</h2><p>Yeni bildirimlerin burada görünecek.</p></div> :

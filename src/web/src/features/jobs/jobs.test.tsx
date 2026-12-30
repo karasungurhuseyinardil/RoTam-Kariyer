@@ -4,6 +4,7 @@ import { Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { address, mockApi, show } from '../../test-utils'
 import { JobDetailPage, JobDiscover } from '../../job-pages'
+import { MatchesPage } from '../../intelligence-pages'
 import { HeroSearch } from './HomeJobs'
 import { EmailPreferencePage, SavedSearchesPage } from './SavedSearches'
 
@@ -91,6 +92,13 @@ describe('ilan keşfi', () => {
   })
 })
 
+it('AI sağlayıcısı bağlı değilken eşleşme sayfasında AI seçeneği ve uyarısı yoktur', async () => {
+  mockApi({ 'GET /me/matches': [], 'GET /me/ai/consent': { providerId: 'x', providerName: 'x', configured: false, granted: false, updatedAt: null } }, { plan: false, free: true })
+  show(<MatchesPage />)
+  expect(await screen.findByText('Henüz eşleşme yok')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Eşleşmeleri hesapla' })).toBeTruthy()
+  expect(document.body.textContent).not.toMatch(/yapılandırılmadı|Anlamsal|veri aktarımı/)
+})
 describe('ilan detayı', () => {
   const detail = (at: string) => show(<Routes><Route path="/ilanlar/:kind/:id" element={<JobDetailPage />} /></Routes>, at)
   it('bütün kaynak bağlantılarını gösterir, güvensiz adresi göstermez', async () => {

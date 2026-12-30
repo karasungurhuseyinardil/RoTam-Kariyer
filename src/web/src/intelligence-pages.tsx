@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { FileText, MessageCircle, RefreshCw, Send, Sparkles, Trash2, Upload } from 'lucide-react'
 import { api, ApiError } from './api'
+import { useMembership } from './auth'
 import { PlansLink } from './sales'
 
 type Consent = { providerId: string; providerName: string; configured: boolean; granted: boolean; updatedAt: string | null }
@@ -18,24 +19,31 @@ function AccessError({ error, retry }: { error: unknown; retry: () => void }) {
 function Heading({ title, text }: { title: string; text: string }) {
   return <div className="member-heading"><div className="kicker">ROTAM AI</div><h1>{title}</h1><p>{text}</p></div>
 }
+const useConsent = () => useQuery({ queryKey: ['ai-consent'], queryFn: () => api<Consent>('/me/ai/consent'), retry: false })
+/** AI sağlayıcısı bağlı değilse veya üyede paket yoksa AI seçenekleri gösterilmez. */
+function useAiReady() {
+  const { isPaidMember, account } = useMembership()
+  const configured = !!useConsent().data?.configured
+  return configured && (isPaidMember || !!account?.roles.includes('Admin'))
+}
 export function AiConsentPanel() {
   const client = useQueryClient()
-  const consent = useQuery({ queryKey: ['ai-consent'], queryFn: () => api<Consent>('/me/ai/consent'), retry: false })
+  const consent = useConsent()
   const [checked, setChecked] = useState(false)
   const update = useMutation({
     mutationFn: (granted: boolean) => api('/me/ai/consent', { method: 'PUT',
       body: JSON.stringify({ providerId: consent.data?.providerId, granted }) }),
     onSuccess: () => { setChecked(false); client.invalidateQueries({ queryKey: ['ai-consent'] }) },
   })
+  // Verilmiş onay, sağlayıcı kapalıyken de geri alınabilmelidir.
+  if (!consent.data || (!consent.data.configured && !consent.data.granted)) return null
   return <section className="dashboard-card consent-card"><span className="feature-icon teal"><Sparkles size={22} /></span><h2>AI veri aktarımı</h2>
-    {consent.isPending ? <div className="skeleton small" /> : consent.isError ? <AccessError error={consent.error} retry={() => consent.refetch()} /> :
-      <><p>Sağlayıcı {consent.data.providerName}. İsteğin üzerine CV metni, kariyer ve KPSS profil bilgileri, sohbet ve seçilen ilan bağlamı bu sağlayıcıya gönderilebilir. Kişisel iletişim bilgileri azaltılır. Aktarım ve sağlayıcı kullanımı için işletmenin hukuki değerlendirmesi gerekir.</p>
-        {!consent.data.configured ? <div className="notice subdued">AI sağlayıcısı henüz yapılandırılmadı.</div> :
-          consent.data.granted ? <div className="inline-actions"><span className="success-box">Onay verildi</span>
+    <p>Sağlayıcı {consent.data.providerName}. İsteğin üzerine CV metni, kariyer ve KPSS profil bilgileri, sohbet ve seçilen ilan bağlamı bu sağlayıcıya gönderilebilir. Kişisel iletişim bilgileri azaltılır. Aktarım ve sağlayıcı kullanımı için işletmenin hukuki değerlendirmesi gerekir.</p>
+        {consent.data.granted ? <div className="inline-actions"><span className="success-box">Onay verildi</span>
             <button className="button secondary" disabled={update.isPending} onClick={() => update.mutate(false)}>Onayı geri al</button></div> :
           <><label className="check-label"><input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)} /> Belirtilen sağlayıcıya bu verilerin gönderilmesini onaylıyorum.</label>
             <button className="button secondary" disabled={!checked || update.isPending} onClick={() => update.mutate(true)}>Onayı kaydet</button></>}
-        {update.isError && <div className="error-box">{errorText(update.error)}</div>}</>}
+        {update.isError && <div className="error-box">{errorText(update.error)}</div>}
   </section>
 }
 function DraftView({ draft }: { draft: Draft }) {
@@ -88,6 +96,7 @@ type Match = { id: string; title: string; company: string; companyLogoUrl: strin
   result: { score: number; coverage: number; matchedSkills: string[]; missingSkills: string[]; components: Component[]; semanticUsed: boolean } }
 export function MatchesPage() {
   const client = useQueryClient()
+  const aiReady = useAiReady()
   const [semantic, setSemantic] = useState(false)
   const [page, setPage] = useState(1)
   const [minScore, setMinScore] = useState(0)
@@ -99,8 +108,8 @@ export function MatchesPage() {
   const explain = useMutation({ mutationFn: (id: string) => api<{ explanation: string }>('/me/matches/' + id + '/explain', { method: 'POST' }),
     onSuccess: (data, id) => setExplanation({ id, text: data.explanation }) })
   return <><Heading title="İş eşleşmelerim" text="Profilinle ilanları karşılaştır, puanın bileşenlerini incele." />
-    <div className="profile-form"><label className="check-label"><input type="checkbox" checked={semantic} onChange={e => setSemantic(e.target.checked)} /> Anlamsal AI benzerliğini kullan</label>
-      <p className="muted">Anlamsal işlem sağlayıcı onayı ve AI kotası gerektirir. Sonuç işe alınma olasılığı değildir.</p>
+    <div className="profile-form">{aiReady && <label className="check-label"><input type="checkbox" checked={semantic} onChange={e => setSemantic(e.target.checked)} /> Anlamsal AI benzerliğini kullan</label>}
+      <p className="muted">{aiReady && 'Anlamsal işlem sağlayıcı onayı ve AI kotası gerektirir. '}Sonuç işe alınma olasılığı değildir.</p>
       <button className="button primary" disabled={refresh.isPending} onClick={() => refresh.mutate()}><RefreshCw size={16} /> {refresh.isPending ? 'Hesaplanıyor…' : 'Eşleşmeleri hesapla'}</button>
       {refresh.isError && <div className="error-box">{errorText(refresh.error)}</div>}
     </div>
@@ -114,7 +123,7 @@ export function MatchesPage() {
         <ul className="check-list">{m.result.components.map(c => <li key={c.name}><b>{c.name}</b> · {c.score === null ? 'Veri yok' : '%' + c.score} · ağırlık {c.weight} — {c.explanation}</li>)}</ul>
         <p>Eşleşen beceriler · {m.result.matchedSkills.join(', ') || 'Yok'}</p><p>Eksik beceriler · {m.result.missingSkills.join(', ') || 'Yok'}</p>
         <div className="inline-actions"><Link className="text-link" to={'/ilanlar/ozel/' + m.id}>İlanı aç</Link>
-          <button className="button secondary" disabled={explain.isPending} onClick={() => explain.mutate(m.id)}>AI açıklaması</button></div>
+          {aiReady && <button className="button secondary" disabled={explain.isPending} onClick={() => explain.mutate(m.id)}>AI açıklaması</button>}</div>
         {explanation?.id === m.id && <div className="notice">{explanation.text}</div>}
       </article>)}
         <div className="pagination"><button className="button secondary" disabled={page === 1} onClick={() => setPage(p => p - 1)}>Önceki</button>
