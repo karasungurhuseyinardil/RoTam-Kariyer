@@ -65,6 +65,6 @@ export type Profile = {
   occupation: string | null; certifications: string | null; employmentPreference: string | null; preferredSectors: string | null
 }
 export type Subscription = {
-  id: string; planId: string; status: string; startDate: string; endDate: string
+  id: string; planId: string; planName?: string | null; status: string; startDate: string; endDate: string
   renewalDate: string | null; autoRenew: boolean
 }

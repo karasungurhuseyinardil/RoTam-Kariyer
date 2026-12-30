@@ -43,6 +43,6 @@ public sealed class PlanLimits(CareerDbContext db)
             INSERT INTO ""JobViews"" (""UserId"", ""Day"", ""JobId"") SELECT {user}, {day}, {jobId}
             WHERE (SELECT count(*) FROM ""JobViews"" WHERE ""UserId"" = {user} AND ""Day"" = {day}) < {max} ON CONFLICT DO NOTHING", ct);
         return await db.JobViews.AnyAsync(v => v.UserId == user && v.Day == day && v.JobId == jobId, ct) ? null
-            : Results.Problem($"Paketinle günde en fazla {max} ilan açabilirsin. Yarın devam edebilir veya paketini yükseltebilirsin.", statusCode: 429);
+            : Results.Problem($"Üyeliğinle günde en fazla {max} ilan açabilirsin. Yarın devam edebilirsin.", statusCode: 429);
     }
 }

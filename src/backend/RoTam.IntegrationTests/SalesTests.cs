@@ -101,6 +101,8 @@ public sealed class SalesTests(TestApp app)
             Assert.Contains("\"complete\":false", text);
             foreach (var hidden in new[] { "Test Sat", "1111111111", "Test adresi", "05550000000", "satici@example.com" }) Assert.DoesNotContain(hidden, text);
         }
+        Assert.Equal("[]", await client.GetStringAsync("/api/v1/plans"));
+        Assert.Contains(Price.ToString(), await (await app.User()).Item2.GetStringAsync("/api/v1/plans"));
         await TestApp.Json(await client.PostAsJsonAsync("/api/v1/billing/checkout", new { planPriceId = Price, acceptedContractVersion = SalesDocuments.Version }), HttpStatusCode.ServiceUnavailable);
     }
 }

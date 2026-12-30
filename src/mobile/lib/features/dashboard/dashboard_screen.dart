@@ -76,14 +76,14 @@ class DashboardScreen extends ConsumerWidget {
                             const SizedBox(height: 6),
                             Text(
                               plan.isNotEmpty
-                                  ? 'Aktif paket: ${plan['name'] ?? 'Üyelik'} · Bitiş ${dateText(plan['endDate'])}'
-                                  : 'Aktif üyeliğin bulunmuyor. Paketleri inceleyebilirsin.',
+                                  ? 'Aktif üyelik: ${plan['name'] ?? 'Üyelik'} · Bitiş ${dateText(plan['endDate'])}'
+                                  : 'Aktif üyeliğin bulunmuyor.',
                               style: const TextStyle(color: Color(0xFFC5D5EE)),
                             ),
                             const SizedBox(height: 12),
                             FilledButton.tonal(
                               onPressed: () => context.push('/abonelik'),
-                              child: Text(plan.isNotEmpty ? 'Aboneliği yönet' : 'Paketleri incele'),
+                              child: const Text('Üyeliğimi gör'),
                             ),
                           ],
                         ),

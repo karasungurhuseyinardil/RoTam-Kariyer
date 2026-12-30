@@ -334,7 +334,7 @@ public static class BillingAndTrackingEndpoints
                 return Results.NoContent();
             var limit = await limits.Get(user, PlanCatalog.SavedJobs, missingIsUnlimited: true, ct);
             if (limit.Max is int max && await db.SavedJobs.CountAsync(s => s.UserId == uid, ct) >= max)
-                return Problem(403, $"Paketinle en fazla {max} ilanı favorilerinde tutabilirsin. Yer açmak için bir favoriyi kaldır veya paketini yükselt.");
+                return Problem(403, $"Üyeliğinle en fazla {max} ilanı favorilerinde tutabilirsin. Yer açmak için bir favoriyi kaldır.");
             var row = new SavedJob { UserId = uid, JobReferenceId = reference.Id };
             db.SavedJobs.Add(row);
             await db.SaveChangesAsync(ct);

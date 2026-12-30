@@ -19,7 +19,7 @@ public static class JobEndpoints
         api.MapGet("/jobs", async ([AsParameters] JobSearchParams input, CareerDbContext db, CancellationToken ct) =>
         {
             // Bu filtreler /jobs/advanced uç noktasına ve advanced_filters yetkisine bağlıdır.
-            if (input.Criteria().NeedsAdvanced) return Results.Problem("Bu filtreler gelişmiş filtreleme içeren paketlerde kullanılabilir.", statusCode: 403);
+            if (input.Criteria().NeedsAdvanced) return Results.Problem("Bu filtreler üyeliğinde açık değil.", statusCode: 403);
             return await JobListingQueries.List(input, db, ct);
         }).RequireAuthorization("JobListings");
         api.MapGet("/jobs/advanced", ([AsParameters] JobSearchParams input, CareerDbContext db, CancellationToken ct) =>

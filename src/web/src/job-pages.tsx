@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from './api'
 import { useAuth, useJobAccess } from './auth'
 import { SlowLoadingNotice } from './components'
+import { PlansLink, useSalesOpen } from './sales'
 import { JobCard } from './features/jobs/JobCard'
 import { JobFilters } from './features/jobs/JobFilters'
 import { SaveSearchButton } from './features/jobs/SavedSearches'
@@ -28,11 +29,12 @@ function safeUrl(value: string) {
 }
 function JobPaywall() {
   const { state } = useAuth()
+  const salesOpen = useSalesOpen()
   return <div className="empty-state"><span className="feature-icon blue"><LockKeyhole size={24} /></span>
     <h2>İlanlar üyelere özel</h2>
-    <p>{state === 'member' ? 'İlanları ve geçmiş kayıtları görmek için bir üyelik paketi seç.' : 'İlanları ve geçmiş kayıtları görmek için hesabını aç ve bir üyelik paketi seç.'}</p>
+    <p>{!salesOpen ? 'İlanları ve geçmiş kayıtları görmek için hesabında aktif bir üyelik olması gerekiyor.' : state === 'member' ? 'İlanları ve geçmiş kayıtları görmek için bir üyelik paketi seç.' : 'İlanları ve geçmiş kayıtları görmek için hesabını aç ve bir üyelik paketi seç.'}</p>
     <div className="inline-actions" style={{ justifyContent: 'center' }}>
-      <Link className="button primary" to="/paketler">Paketleri incele <ArrowRight size={16} /></Link>
+      <PlansLink className="button primary">Paketleri incele <ArrowRight size={16} /></PlansLink>
       {state !== 'member' && <><Link className="button secondary" to="/kayit">Kayıt ol</Link><Link className="button secondary" to="/giris">Giriş yap</Link></>}
     </div></div>
 }
@@ -77,7 +79,7 @@ export function JobDiscover() {
     <SlowLoadingNotice active={!locked && result.isPending} />
     {locked ? <JobPaywall /> : result.isPending ? <div className="job-list">{[1, 2, 3].map(n => <div className="skeleton" key={n} />)}</div> :
       result.isError ? (denied
-        ? <div className="notice"><p>Seçtiğin filtreler için gelişmiş filtreleme içeren bir paket gerekiyor.</p><Link className="button secondary" to="/paketler">Paketleri incele</Link></div>
+        ? <div className="notice"><p>Seçtiğin filtreler üyeliğinde açık değil.</p><PlansLink /></div>
         : <div className="notice"><p>{result.error instanceof ApiError && result.error.status === 400 ? result.error.message : 'İlanlar şu anda alınamıyor. Sunucu bağlantısını kontrol edip tekrar deneyebilirsin.'}</p><button className="button secondary" onClick={() => result.refetch()}>Tekrar dene</button></div>) :
       !items.length ? <div className="empty-state"><span className="feature-icon blue"><Search size={24} /></span>
         <h2>İlan bulunamadı</h2><p>{active.length ? 'Arama ölçütlerini değiştirerek tekrar deneyebilirsin.' : past ? 'Bu kategoride henüz kapanmış ilan kaydı yok.' : 'Bu kategoride henüz doğrulanmış aktif ilan bulunmuyor.'}</p>
@@ -113,7 +115,7 @@ export function JobDetailPage() {
   const denied = result.error instanceof ApiError && [401, 403].includes(result.error.status)
   return <main className="container page-wrap detail-page"><Link className="text-link" to="/ilanlar"><ArrowLeft size={17} /> İlanlara dön</Link>
     {!valid ? <div className="notice">İlan bağlantısı geçersiz.</div> : !isChecking && (!canView || denied) ? <JobPaywall /> : result.isPending ? <div className="skeleton" /> :
-      result.isError || !job ? <div className="notice"><p>{failure ? failure.message : 'İlan bulunamadı veya artık yayında değil.'}</p>{failure?.status === 429 && <Link className="button secondary" to="/paketler">Paketleri incele</Link>}</div> :
+      result.isError || !job ? <div className="notice"><p>{failure ? failure.message : 'İlan bulunamadı veya artık yayında değil.'}</p>{failure?.status === 429 && <PlansLink />}</div> :
       <article className="detail-card"><div className="job-source">{result.data?.source}</div><h1>{job.title}</h1>
         <p className="detail-company">{job.company || job.institution}{job.isVerified && <span className="verified" title="Doğrulanmış şirket"><BadgeCheck size={17} aria-label="Doğrulanmış şirket" /></span>}</p>
         <div className="job-meta"><span><MapPin size={16} />{job.location || job.city}</span>
@@ -144,7 +146,7 @@ export function JobDetailPage() {
             <div className="inline-actions"><button className="button secondary" onClick={() => eligibility.refetch()}>Uygunluğumu değerlendir</button>
               <Link className="text-link" to="/panel/kpss">KPSS profilim <ArrowRight size={16} /></Link></div>
             {eligibility.isFetching && <div className="skeleton small" />}
-            {eligibility.isError && <div className="error-box">Değerlendirme yapılamadı. Aktif Profesyonel veya Premium üyeliğini ve KPSS profilini kontrol et.</div>}
+            {eligibility.isError && <div className="error-box">Değerlendirme yapılamadı. Üyeliğini ve KPSS profilini kontrol et.</div>}
             {eligibility.data && <div className="notice"><strong>{{ Eligible: 'Koşullarla uyumlu', Ineligible: 'Koşullarla uyumsuz', Uncertain: 'Doğrulama gerekli' }[eligibility.data.status] || 'Belirsiz'}</strong>
               <ul className="check-list">{eligibility.data.checks.map((c, i) => <li key={i}><b>{c.requirement}</b> · {c.explanation}</li>)}</ul></div>}
           </div> : <p><Link className="text-link" to="/giris">Giriş yaparak uygunluğunu değerlendir <ArrowRight size={16} /></Link></p>}</section>}</>}

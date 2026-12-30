@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:in_app_purchase/in_app_purchase.dart';
 import '../../core/api.dart';
 import '../../core/push.dart';
 import '../../core/widgets.dart';
@@ -89,7 +88,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 children: [
                   ListTile(
                     leading: const Icon(Icons.workspace_premium_outlined),
-                    title: const Text('Abonelik ve paketler'),
+                    title: const Text('Üyeliğim'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/abonelik'),
                   ),
@@ -174,49 +173,27 @@ class NotificationsScreen extends ConsumerWidget {
   }
 }
 
-class SubscriptionPaywallScreen extends ConsumerStatefulWidget {
+/// Satış kapalıyken sunucu paket göndermez; ekranda yalnızca mevcut üyelik görünür.
+class SubscriptionPaywallScreen extends StatelessWidget {
   const SubscriptionPaywallScreen({super.key});
-  @override
-  ConsumerState<SubscriptionPaywallScreen> createState() => _SubscriptionPaywallScreenState();
-}
-
-class _SubscriptionPaywallScreenState extends ConsumerState<SubscriptionPaywallScreen> {
-  bool? _storeAvailable;
-
-  @override
-  void initState() {
-    super.initState();
-    InAppPurchase.instance.isAvailable().then((v) {
-      if (mounted) setState(() => _storeAvailable = v);
-    }).catchError((_) {
-      if (mounted) setState(() => _storeAvailable = false);
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
     return PageFrame(
-      title: 'Abonelik ve paketler',
-      subtitle: 'Mağaza içi satın almalar App Store / Google Play kurallarına uygun olarak sunucu makbuz doğrulamasıyla etkinleştirilir.',
+      title: 'Üyeliğim',
+      subtitle: 'Üyelik durumunu buradan görebilirsin.',
       children: [
         DataView(
           path: '/me/subscription',
           builder: (context, raw) {
             final subs = asList(raw);
             return InfoCard(
-              title: 'Mevcut abonelik',
+              title: 'Mevcut üyelik',
               text: subs.isEmpty
-                  ? 'Aktif veya geçmiş abonelik bulunmuyor.'
+                  ? 'Aktif veya geçmiş üyelik bulunmuyor.'
                   : 'Durum: ${asMap(subs.first)['status']} · Bitiş: ${dateText(asMap(subs.first)['endDate'])}',
             );
           },
-        ),
-        const SizedBox(height: 12),
-        InfoCard(
-          title: 'Mağaza ödeme durumu',
-          text: _storeAvailable == true
-              ? 'Cihaz mağaza faturalandırması erişilebilir. Sunucu makbuz doğrulama anahtarları yapılandırıldığında satın alma etkinleşir.'
-              : 'Bu cihazda veya derlemede uygulama içi mağaza satın alma henüz kullanılamıyor.',
         ),
         const SizedBox(height: 12),
         DataView(
@@ -240,7 +217,7 @@ class _SubscriptionPaywallScreenState extends ConsumerState<SubscriptionPaywallS
                   margin: const EdgeInsets.only(bottom: 10),
                   child: ListTile(
                     title: Text(p['name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text(prices.isEmpty ? 'Fiyat henüz tanımlanmadı' : prices),
+                    subtitle: prices.isEmpty ? null : Text(prices),
                   ),
                 );
               }).toList(),

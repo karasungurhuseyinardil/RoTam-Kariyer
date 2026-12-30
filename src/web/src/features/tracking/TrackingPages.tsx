@@ -4,6 +4,7 @@ import { Bookmark, BriefcaseBusiness, CheckCircle2, ClipboardList, FileBarChart2
 import { Link } from 'react-router-dom'
 import { api, ApiError } from '../../api'
 import { AiConsentPanel } from '../../intelligence-pages'
+import { PlansLink } from '../../sales'
 
 type SavedJobItem = {
   id: string; kind: 'Private' | 'Public'; jobId: string; title: string
@@ -24,8 +25,8 @@ const dateText = (v?: string | null) =>
 
 function GateNotice({ error, retry }: { error: unknown; retry: () => void }) {
   if (error instanceof ApiError && error.status === 403) {
-    return <div className="notice"><p>Bu modül için uygun aktif üyelik paketi gerekiyor.</p>
-      <Link className="button secondary" to="/paketler">Paketleri incele</Link></div>
+    return <div className="notice"><p>Bu modül için uygun bir aktif üyelik gerekiyor.</p>
+      <PlansLink /></div>
   }
   return <div className="notice"><p>{error instanceof Error ? error.message : 'Veriler alınamadı.'}</p>
     <button className="button secondary" onClick={retry}>Tekrar dene</button></div>

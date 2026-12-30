@@ -4,6 +4,7 @@ import { BellRing, CheckCircle2, MailX, Search, Trash2 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../../api'
 import { dateText } from '../../job-text'
+import { PlansLink } from '../../sales'
 import { filterKeys, filterLabels, filterText, criteriaLink, type Criteria } from './filters'
 import { frequencyNames, useFeature, useOverview, useSavedSearches, type EmailFrequency, type SavedSearch } from './data'
 
@@ -46,7 +47,7 @@ export function SaveSearchButton({ criteria }: { criteria: Criteria }) {
       {(list.data?.frequencies ?? ['None' as const]).map(f => <option key={f} value={f}>{frequencyNames[f]}</option>)}</select></label>
     <button className="button primary" disabled={save.isPending || list.isPending || full}>Kaydet</button>
     <button type="button" className="button secondary" onClick={() => { setOpen(false); save.reset() }}>Vazgeç</button>
-    {full && <p className="field-error" role="alert">Paketinle en fazla {list.data?.limit} arama kaydedebilirsin. <Link className="text-link" to="/panel/kayitli-aramalar">Aramalarımı yönet</Link></p>}
+    {full && <p className="field-error" role="alert">Üyeliğinle en fazla {list.data?.limit} arama kaydedebilirsin. <Link className="text-link" to="/panel/kayitli-aramalar">Aramalarımı yönet</Link></p>}
     {(save.isError || list.isError) && <p className="field-error" role="alert">{(save.error ?? list.error)?.message}</p>}
   </form>
 }
@@ -61,7 +62,7 @@ function Row({ item, frequencies }: { item: SavedSearch; frequencies: EmailFrequ
     <div className="job-card-content"><h2 style={{ marginTop: 0 }}>{item.name}</h2>
       <div className="preview-tags">{describe(item.criteria, names).map(t => <span key={t}>{t}</span>)}</div>
       <small className="muted">Kaydedildi {dateText(item.createdAt)}</small>
-      {!frequencies.includes(item.emailFrequency) && <p className="field-error">{frequencyNames[item.emailFrequency]} e-posta şu anki paketinde yok, gönderilmiyor.</p>}
+      {!frequencies.includes(item.emailFrequency) && <p className="field-error">{frequencyNames[item.emailFrequency]} e-posta üyeliğinde açık değil, gönderilmiyor.</p>}
       {(save.isError || remove.isError) && <p className="field-error" role="alert">{(save.error ?? remove.error)?.message}</p>}</div>
     <div className="job-card-actions">
       <select aria-label={'E-posta sıklığı: ' + item.name} value={item.emailFrequency} disabled={save.isPending}
@@ -76,7 +77,7 @@ export function SavedSearchesPage() {
   return <><div className="member-heading"><div className="kicker">TAKİP</div><h1>Kayıtlı aramalarım</h1>
     <p>Aramana uyan yeni ilanlar bildirimlerinde görünür, istersen e-postayla da gelir. Aynı ilan için ikinci kez haber vermeyiz.</p></div>
     {list.isPending ? <div className="skeleton" /> : list.isError ? <div className="notice"><p>{list.error instanceof ApiError && list.error.status === 403 ? 'Kayıtlı aramalar için uygun bir üyelik gerekiyor.' : list.error.message}</p>
-      {list.error instanceof ApiError && list.error.status === 403 ? <Link className="button secondary" to="/paketler">Paketleri incele</Link> : <button className="button secondary" onClick={() => list.refetch()}>Tekrar dene</button>}</div> :
+      {list.error instanceof ApiError && list.error.status === 403 ? <PlansLink /> : <button className="button secondary" onClick={() => list.refetch()}>Tekrar dene</button>}</div> :
       !list.data.items.length ? <div className="empty-state"><span className="feature-icon blue"><BellRing size={23} /></span><h2>Henüz kayıtlı arama yok</h2>
         <p>İlan keşfinde filtreleri seçip “Bu aramayı kaydet” düğmesine bas.</p><Link className="button primary" to="/ilanlar">İlan keşfine git</Link></div> :
       <><p className="result-count">{list.data.items.length}{list.data.limit != null && ` / ${list.data.limit}`} kayıtlı arama</p>

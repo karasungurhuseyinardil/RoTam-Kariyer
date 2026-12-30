@@ -2,6 +2,7 @@ import { ArrowUpRight, BriefcaseBusiness, CheckCircle2, GraduationCap, MapPin, M
 import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from './auth'
+import { useSalesOpen } from './sales'
 
 export function ThemeToggle() {
   const [dark, setDark] = useState(() => localStorage.getItem('rotam-theme') === 'dark')
@@ -46,6 +47,7 @@ export function Brand() {
 
 export function Header() {
   const { state } = useAuth()
+  const salesOpen = useSalesOpen()
   const [open, setOpen] = useState(false)
   return <header className="site-header">
     <div className="header-inner">
@@ -56,7 +58,7 @@ export function Header() {
           <NavLink to="/ozellikler">Özellikler</NavLink>
           <NavLink to="/ilanlar">İlan keşfi</NavLink>
           <Link to="/#nasil-calisir">Nasıl çalışır?</Link>
-          <NavLink to="/paketler">Paketler</NavLink>
+          {salesOpen && <NavLink to="/paketler">Paketler</NavLink>}
         </div>
         <div className="nav-actions">
           <ThemeToggle />
@@ -71,8 +73,9 @@ export function Header() {
 }
 
 export function Footer() {
+  const salesOpen = useSalesOpen()
   return <footer className="footer"><div className="container footer-inner"><Brand /><span>© 2026 RoTam Kariyer</span>
-    <div className="footer-links"><Link to="/ilan-ver">Ücretsiz ilan ver</Link><Link to="/paketler">Paketler</Link><Link to="/kullanim-kosullari">Kullanım koşulları</Link><Link to="/gizlilik">Gizlilik</Link><Link to="/kvkk">KVKK</Link><Link to="/mesafeli-satis">Mesafeli satış sözleşmesi</Link><Link to="/iade">İptal ve iade</Link></div>
+    <div className="footer-links"><Link to="/ilan-ver">Ücretsiz ilan ver</Link>{salesOpen && <Link to="/paketler">Paketler</Link>}<Link to="/kullanim-kosullari">Kullanım koşulları</Link><Link to="/gizlilik">Gizlilik</Link><Link to="/kvkk">KVKK</Link>{salesOpen && <><Link to="/mesafeli-satis">Mesafeli satış sözleşmesi</Link><Link to="/iade">İptal ve iade</Link></>}</div>
   </div></footer>
 }
 

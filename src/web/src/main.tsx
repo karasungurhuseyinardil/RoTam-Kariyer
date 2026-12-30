@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ApiError } from './api'
 import { AuthProvider, useAuth } from './auth'
 import { Header, Footer } from './components'
-import { Home, NotFound, Pricing } from './public-pages'
+import { Home, NotFound, Pricing, SalesOnly } from './public-pages'
 import { AuthPage, VerifyEmail } from './auth-pages'
 import { Dashboard, MemberLayout, ProfilePage, SubscriptionPage } from './member-pages'
 import { LegalPage, SalesContractPage } from './legal-pages'
@@ -54,7 +54,7 @@ function Site() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/ozellikler" element={<FeaturesPage />} />
-      <Route path="/paketler" element={<Pricing />} />
+      <Route path="/paketler" element={<SalesOnly><Pricing /></SalesOnly>} />
       <Route path="/ilanlar" element={<JobDiscover />} />
       <Route path="/ilanlar/:kind/:id" element={<JobDetailPage />} />
       <Route path="/ilan-ver" element={<SubmitJobPage />} />
@@ -67,9 +67,9 @@ function Site() {
       <Route path="/kullanim-kosullari" element={<LegalPage kind="terms" />} />
       <Route path="/gizlilik" element={<LegalPage kind="privacy" />} />
       <Route path="/kvkk" element={<LegalPage kind="kvkk" />} />
-      <Route path="/iade" element={<LegalPage kind="refund" />} />
-      <Route path="/mesafeli-satis" element={<SalesContractPage />} />
-      <Route path="/satin-al/:priceId" element={<Protected><CheckoutPage /></Protected>} />
+      <Route path="/iade" element={<SalesOnly><LegalPage kind="refund" /></SalesOnly>} />
+      <Route path="/mesafeli-satis" element={<SalesOnly><SalesContractPage /></SalesOnly>} />
+      <Route path="/satin-al/:priceId" element={<SalesOnly><Protected><CheckoutPage /></Protected></SalesOnly>} />
       <Route path="/panel" element={<Protected><MemberLayout /></Protected>}>
         <Route index element={<Dashboard />} />
         <Route path="profil" element={<ProfilePage />} />

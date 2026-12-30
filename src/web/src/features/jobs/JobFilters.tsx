@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { LockKeyhole, MapPin, Search, SlidersHorizontal, X } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import { activeFilters, advancedKeys, cities, employmentTypes, filterLabels, filterText, publishedOptions, seniorities, workModels, type FilterKey, type Filters, type JobView } from './filters'
 import { useFeature, type Overview } from './data'
+import { PlansLink } from '../../sales'
 
 const none = (filters: Filters) => Object.fromEntries(Object.keys(filters).map(k => [k, ''])) as Filters
 
@@ -44,7 +44,7 @@ export function JobFilters({ view, onChange, sources, categories }: {
           {text('company', 'Şirket adı', 150)}{text('district', 'Örn. Kadıköy', 100)}
           {select('publishedWithinDays', Object.entries(publishedOptions))}{select('source', sources.map(s => [s.code, s.name]))}
         </div>
-        {!hasAdvanced && <p className="muted filter-lock"><LockKeyhole size={15} /> Aşağıdaki filtreler gelişmiş filtreleme içeren paketlerde açılır. <Link className="text-link" to="/paketler">Paketleri incele</Link></p>}
+        {!hasAdvanced && <p className="muted filter-lock"><LockKeyhole size={15} /> Aşağıdaki filtreler üyeliğinde açık değil. <PlansLink className="text-link" /></p>}
         <div className="filter-grid">
           {select('employmentType', employmentTypes.map(t => [t, t]), !hasAdvanced)}{select('seniority', Object.entries(seniorities), !hasAdvanced)}
           {text('skill', 'C#, Excel, SAP…', 100, !hasAdvanced)}{number('minSalary', !hasAdvanced)}{number('maxSalary', !hasAdvanced)}
@@ -56,7 +56,7 @@ export function JobFilters({ view, onChange, sources, categories }: {
       {active.map(k => <button type="button" key={k} aria-label={`${filterLabels[k]} filtresini kaldır`} onClick={() => onChange({ ...view.filters, [k]: '' })}>
         {filterText(k, view.filters[k], names)} <X size={14} /></button>)}
       <button type="button" className="clear" onClick={() => onChange(none(view.filters))}>Tümünü temizle</button>
-      {!hasAdvanced && active.some(k => advancedKeys.includes(k)) && <span className="muted">Seçili filtrelerden bazıları paketinde yok.</span>}
+      {!hasAdvanced && active.some(k => advancedKeys.includes(k)) && <span className="muted">Seçili filtrelerden bazıları üyeliğinde açık değil.</span>}
     </div>}
   </>
 }

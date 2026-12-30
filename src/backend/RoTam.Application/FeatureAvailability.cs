@@ -1,6 +1,6 @@
 namespace RoTam.Application;
 
-/// <summary>Paketlerde yer alan ama dış servis bağlanmadan çalışmayan özellikler; arayüz bunları "Yakında" diye gösterir.</summary>
+/// <summary>Paketlerde yer alan ama dış servis bağlanmadan çalışmayan özellikler; arayüz bunları göstermez.</summary>
 public static class FeatureAvailability
 {
     private static readonly HashSet<string> NeedsAi = ["cv_analysis", "ai_chat", "roadmap", "interview", "career_report", "whatsapp"];

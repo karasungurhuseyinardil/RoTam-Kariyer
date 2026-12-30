@@ -4,9 +4,9 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { GraduationCap, Plus, Trash2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import { api, ApiError } from './api'
 import { educationNames } from './job-text'
+import { PlansLink } from './sales'
 
 type Score = { scoreType: string; examYear: number; score: number }
 type KpssProfile = {
@@ -61,7 +61,7 @@ export function KpssPage() {
     <p>İlan koşullarını değerlendirmek için sınav ve mezuniyet bilgilerini ekle.</p></div>
     {query.isPending ? <div className="skeleton" /> : query.isError ?
       <div className="notice">{query.error instanceof ApiError && query.error.status === 403 ?
-        <><p>KPSS uygunluk analizi için aktif Profesyonel veya Premium üyelik gerekiyor.</p><Link className="button secondary" to="/paketler">Paketleri incele</Link></> :
+        <><p>KPSS uygunluk analizi için uygun bir aktif üyelik gerekiyor.</p><PlansLink /></> :
         <><p>KPSS profili alınamadı.</p><button className="button secondary" onClick={() => query.refetch()}>Tekrar dene</button></>}</div> :
       <form className="profile-form" onChange={() => setSaved(false)} onSubmit={form.handleSubmit(v => mutation.mutate(v))}>
         <div className="form-grid">

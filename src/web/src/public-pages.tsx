@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, Clock, Compass, GraduationCap, Layers3, Sparkles, Target } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, Compass, GraduationCap, Layers3, Sparkles, Target } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, type Plan } from './api'
 import { HeroArtwork, SlowLoadingNotice } from './components'
@@ -8,6 +8,7 @@ import { useAuth, useMembership } from './auth'
 import { DEMO_PLANS } from './demoData'
 import { HeroSearch, HomeJobs } from './features/jobs/HomeJobs'
 import { featureNames, quotaText } from './plan-features'
+import { PlansLink, useSalesOpen, useSeller } from './sales'
 
 const features = [
   { icon: BriefcaseBusiness, name: 'İlanlar tek listede', text: 'Özel sektör fırsatlarını ve kamu duyurularını kaynakları ve son kontrol tarihleriyle incele.', color: 'blue' },
@@ -16,6 +17,7 @@ const features = [
 ]
 export function Home() {
   const { state } = useAuth()
+  const salesOpen = useSalesOpen()
   return <>
     <section className="hero">
       <div className="container hero-grid">
@@ -28,7 +30,7 @@ export function Home() {
             <Link className="button secondary large" to="/ilanlar">İlanlara göz at</Link>
           </div>
           <p style={{ fontSize: 15 }}>Eleman mı arıyorsun? <Link className="text-link" to="/ilan-ver">Ücretsiz ilan ver <ArrowRight size={15} /></Link></p>
-          <div className="hero-note"><span className="note-icon"><Check size={13} /></span> Kayıt ücretsiz; ilanlar ve kişisel araçlar üyelik paketiyle açılır.</div>
+          <div className="hero-note"><span className="note-icon"><Check size={13} /></span> {salesOpen ? 'Kayıt ücretsiz; ilanlar ve kişisel araçlar üyelik paketiyle açılır.' : 'Kayıt ücretsiz; ilanlar ve kişisel araçlar hesabında üyelik tanımlıysa açılır.'}</div>
         </div>
         <HeroArtwork />
       </div>
@@ -38,7 +40,7 @@ export function Home() {
     <section className="feature-section" id="ozellikler">
       <div className="container">
         <div className="section-heading"><div><div className="kicker">NELER VAR?</div><h2>İhtiyacın olan araçlar sade bir düzende</h2></div>
-          <Link className="text-link" to="/paketler">Paketleri karşılaştır <ArrowUpRight size={17} /></Link></div>
+          <PlansLink className="text-link">Paketleri karşılaştır <ArrowUpRight size={17} /></PlansLink></div>
         <div className="feature-grid">{features.map(({ icon: Icon, name, text, color }) =>
           <article className="feature-card" key={name}><span className={'feature-icon ' + color}><Icon size={23} strokeWidth={1.8} /></span>
             <h3>{name}</h3><p>{text}</p></article>)}</div>
@@ -64,10 +66,10 @@ export function Home() {
             <h3>KPSS uygunluğu atanma garantisi verir mi?</h3>
             <p>Hayır. Minimum puan şartı ile geçmiş taban puan ayrı tutulur; eksik veya özel şart içeren kadrolarda kesin uygunluk iddia edilmez, resmi kılavuz esas alınır.</p>
           </article>
-          <article className="feature-card">
+          {salesOpen && <article className="feature-card">
             <h3>Üyelik otomatik yenilenir mi?</h3>
             <p>Hayır. Hiçbir pakette kartından kendiliğinden çekim yapılmaz. Süre bitince istersen yeniden satın alırsın; bitmeden alırsan yeni süre kalan günlerin üstüne eklenir.</p>
-          </article>
+          </article>}
         </div>
       </div>
     </section>
@@ -141,18 +143,24 @@ export function Pricing() {
               </button>
             </div>
           </div> : <span>Fiyat henüz tanımlanmadı</span>}</div>
-          <ul>{[...plan.features].sort((a, b) => Number(a.available === false) - Number(b.available === false)).map(f => f.available === false ?
-            <li key={f.feature}><Clock size={16} /><span>{f.name || featureNames[f.feature] || f.feature} <strong>· Yakında</strong></span></li> :
+          <ul>{plan.features.filter(f => f.available !== false).map(f =>
             <li key={f.feature}><Check size={16} />
               <span>{f.name || featureNames[f.feature] || f.feature}{quotaText(f.monthlyQuota, f.unit)}</span></li>)}</ul>
-          {plan.features.some(f => f.available === false) && <p className="muted" style={{ fontSize: 13 }}>"Yakında" yazan özellikler henüz kullanılamaz.</p>}
           <Link className="button secondary" to="/panel/abonelik">Abonelik alanına git <ArrowRight size={16} /></Link>
         </article>
       })}</div>}
   </main>
 }
 
+/** Satışla ilgili sayfalar satış kapalıyken yok sayılır. */
+export function SalesOnly({ children }: { children: ReactNode }) {
+  const seller = useSeller()
+  if (seller.isPending) return <main className="container page-wrap"><div className="skeleton" /></main>
+  if (seller.isError) return <main className="container page-wrap"><div className="notice"><p>Sayfa şu anda açılamadı.</p><button className="button secondary" onClick={() => seller.refetch()}>Tekrar dene</button></div></main>
+  return seller.data.complete ? children : <NotFound />
+}
+
 export function NotFound() {
   return <main className="container page-wrap centered"><span className="feature-icon blue"><Compass /></span>
-    <h1>Sayfa bulunamadı</h1><p>Aradığın sayfa taşınmış veya henüz açılmamış olabilir.</p><Link to="/" className="button primary"><Target size={17} /> Ana sayfaya dön</Link></main>
+    <h1>Sayfa bulunamadı</h1><p>Aradığın sayfa taşınmış veya kaldırılmış olabilir.</p><Link to="/" className="button primary"><Target size={17} /> Ana sayfaya dön</Link></main>
 }

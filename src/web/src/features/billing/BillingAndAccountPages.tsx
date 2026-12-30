@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, ClipboardList, CreditCard, Download, FileText, GraduationCap, KeyRound, MessageCircle, Receipt, ShieldAlert, Sparkles, Target, Trash2 } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { api } from '../../api'
 import { useAuth, useMembership } from '../../auth'
 import { SlowLoadingNotice } from '../../components'
 import { DEMO_FEATURES } from '../../demoData'
+import { PlansLink } from '../../sales'
 
 type FeatureItem = { code: string; name: string; category: string; description: string; available?: boolean }
 type BillingData = {
@@ -63,7 +64,7 @@ export function FeaturesPage() {
   const rawItems = list.data?.length ? list.data : (showFallback ? DEMO_FEATURES : [])
   const items = curatedCodes
     .map(code => rawItems.find(f => f.code === code) ?? (showFallback ? DEMO_FEATURES.find(f => f.code === code) : undefined))
-    .filter((f): f is FeatureItem => !!f)
+    .filter((f): f is FeatureItem => !!f && f.available !== false)
     .slice(0, 6)
   return <main className="container page-wrap">
     <div className="page-heading centered"><div className="kicker">ÖZELLİKLER</div>
@@ -77,12 +78,12 @@ export function FeaturesPage() {
         const Icon = visual.icon
         return <article className="feature-card" key={f.code}>
           <span className={'feature-icon ' + visual.tone}><Icon size={22} /></span>
-          <small className="muted" style={{ display: 'block', marginTop: 12 }}>{f.category}{f.available === false && <strong> · Yakında</strong>}</small>
+          <small className="muted" style={{ display: 'block', marginTop: 12 }}>{f.category}</small>
           <h3>{visual.label || f.name}</h3>
           <p>{visual.summary || f.description}</p>
         </article>
       })}</div>}
-    <div className="center-note"><Link className="button primary" to="/paketler">Paketleri karşılaştır</Link></div>
+    <div className="center-note"><PlansLink className="button primary">Paketleri karşılaştır</PlansLink></div>
   </main>
 }
 

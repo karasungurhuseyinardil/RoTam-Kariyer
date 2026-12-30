@@ -24,8 +24,8 @@ export function CheckoutPage() {
   if (plans.isError || contract.isError) return <main className="container page-wrap legal-page"><h1>Siparişi onayla</h1>
     <div className="notice"><p>Sipariş bilgileri alınamadı.</p><button className="button secondary" onClick={() => { plans.refetch(); contract.refetch() }}>Tekrar dene</button></div>{back}</main>
   if (!plan || !price) return <main className="container page-wrap legal-page"><h1>Paket bulunamadı</h1>{back}</main>
-  if (!contract.data.complete) return <main className="container page-wrap legal-page"><h1>Satın alma henüz kapalı</h1>
-    <div className="notice">Ücretli üyelik satışı henüz açık değil.</div>{back}</main>
+  if (!contract.data.complete) return <main className="container page-wrap legal-page"><h1>Satın alma kapalı</h1>
+    <div className="notice">Sitede ücretli üyelik satışı yapılmıyor.</div>{back}</main>
   const total = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: price.currency }).format(price.amount)
   const [info, ...rest] = contract.data.documents
   return <main className="container page-wrap legal-page">

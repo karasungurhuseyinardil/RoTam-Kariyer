@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api } from './api'
+import { useSeller } from './sales'
 
-type Seller = { name: string; email: string }
 type SalesDocument = { title: string; sections: { title: string; text: string }[] }
 export type SalesContract = { complete: boolean; version: string; documents: SalesDocument[] }
 
@@ -17,7 +17,7 @@ const content: Record<'terms' | 'privacy' | 'kvkk' | 'refund', { title: string; 
       ['Hizmetin kapsamı', 'RoTam Kariyer, özel sektör ve kamu iş ilanlarını tek yerde gösteren, KPSS ön uygunluk kontrolü, ilan eşleştirme, kayıtlı arama ve başvuru takibi sunan bir üyelik sitesidir. RoTam Kariyer işveren veya özel istihdam bürosu değildir. Başvurular ilanın kendi sayfasında yapılır.'],
       ['İlanların kaynağı', 'İlanlar şirketlerin kariyer sayfalarından, herkese açık ilan sayfalarından, ilan servislerinden ve siteye ilan gönderen işletmelerden gelir. Her ilanda kaynağı ve varsa özgün adresi gösterilir. İlanın doğruluğundan ve başvuru sonucundan ilan sahibi sorumludur. Başvurmadan önce bilgileri özgün ilandan doğrula.\nBir ilanın sana ait olduğunu ve kaldırılması gerektiğini düşünüyorsan ilanın adresiyle {email} adresine yaz.'],
       ['Hesap', 'Hesap açarken geçerli bir e-posta adresi kullan ve parolanı kimseyle paylaşma. Hesabını istediğin zaman Hesap ayarları sayfasından silebilirsin. 18 yaşından küçükler ücretli üyeliği yalnızca yasal temsilcisinin onayıyla alabilir.'],
-      ['Üyelik ve ödemeler', 'Ücretli paketlerin içeriği, süresi ve vergiler dahil fiyatı Paketler sayfasında gösterilir. "Yakında" yazan özellikler henüz kullanılamaz ve açılana kadar pakete dahil değildir. Ödeme tek seferliktir, üyelik otomatik yenilenmez. Satın almada ön bilgilendirme formu ve mesafeli satış sözleşmesi ayrıca onaylanır.'],
+      ['Üyelik ve ödemeler', 'Ücretli paketlerin içeriği, süresi ve vergiler dahil fiyatı Paketler sayfasında gösterilir. Pakete yalnızca o sayfada listelenen özellikler dahildir. Ödeme tek seferliktir, üyelik otomatik yenilenmez. Satın almada ön bilgilendirme formu ve mesafeli satış sözleşmesi ayrıca onaylanır.'],
       ['Öneriler ve KPSS sonuçları', 'Eşleşme puanı, KPSS ön uygunluk sonucu ve diğer öneriler bilgilendirme amaçlıdır. İşe alınma veya kamuya yerleşme garantisi vermez. Kamu kadrolarında resmî ilan ve kılavuz esastır.'],
       ['Yasak kullanım', 'Siteye zarar vermek, başkasının hesabını kullanmak, ilanları otomatik araçlarla toplu olarak kopyalamak ve gerçek dışı veya hukuka aykırı ilan göndermek yasaktır. Bu durumda hesap veya ilan kapatılabilir.'],
       ['Değişiklikler ve hukuk', 'Koşullar değişirse yeni metin bu sayfada tarihiyle yayımlanır. Satın alınmış bir üyeliğe, satın alma sırasında onaylanan sözleşme uygulanır. Türk hukuku geçerlidir ve tüketicinin Kanun\'dan doğan hakları saklıdır.'],
@@ -57,8 +57,10 @@ const content: Record<'terms' | 'privacy' | 'kvkk' | 'refund', { title: string; 
   },
 }
 
-function useSeller() {
-  return useQuery({ queryKey: ['legal', 'seller'], queryFn: () => api<{ complete: boolean; seller: Seller | null }>('/legal/seller', {}, false) })
+/** Satış kapalıyken ödeme bölümlerinin yerine geçen metin; null olan bölüm gösterilmez. */
+const closedSections: Record<string, [string, string] | null> = {
+  'Üyelik ve ödemeler': ['Üyelik', 'Sitede ücretli üyelik satışı yapılmaz. İlanlar ve kişisel araçlar, hesabında tanımlı bir üyelik varsa açılır.'],
+  'Ödeme bilgileri': null,
 }
 function SellerSection({ title, query }: { title: string; query: ReturnType<typeof useSeller> }) {
   const seller = query.data?.seller
@@ -66,18 +68,19 @@ function SellerSection({ title, query }: { title: string; query: ReturnType<type
     {seller ? <p>{seller.name}<br />E-posta: <a className="text-link" href={'mailto:' + seller.email}>{seller.email}</a></p> :
       query.isPending ? <p role="status">Bilgiler yükleniyor…</p> :
       query.isError ? <p>Bilgiler şu anda alınamadı. <button className="button secondary" onClick={() => query.refetch()}>Tekrar dene</button></p> :
-      <p>RoTam Kariyer. Ücretli üyelik satışı henüz açık değil. İletişim: <a className="text-link" href={'mailto:' + fallbackEmail}>{fallbackEmail}</a></p>}
+      <p>RoTam Kariyer<br />E-posta: <a className="text-link" href={'mailto:' + fallbackEmail}>{fallbackEmail}</a></p>}
   </section>
 }
 const Lines = ({ text }: { text: string }) => <p style={{ whiteSpace: 'pre-line' }}>{text}</p>
 
 export function LegalPage({ kind }: { kind: keyof typeof content }) {
   const page = content[kind], query = useSeller(), email = query.data?.seller?.email || fallbackEmail
+  const sections = query.data?.complete ? page.sections : page.sections.flatMap(s => s[0] in closedSections ? closedSections[s[0]] ? [closedSections[s[0]]!] : [] : [s])
   return <main className="container page-wrap legal-page">
     <div className="kicker">BİLGİLENDİRME</div><h1>{page.title}</h1>
     <p className="muted">Son güncelleme: {updated}</p>
     {kind === 'kvkk' && <SellerSection title="Veri sorumlusu" query={query} />}
-    {page.sections.map(([title, text]) => <section key={title}><h2>{title}</h2><Lines text={text.replaceAll('{email}', email)} /></section>)}
+    {sections.map(([title, text]) => <section key={title}><h2>{title}</h2><Lines text={text.replaceAll('{email}', email)} /></section>)}
     {kind !== 'kvkk' && <SellerSection title="İletişim" query={query} />}
     {kind === 'refund' && <p><Link className="text-link" to="/mesafeli-satis">Mesafeli satış sözleşmesi ve örnek cayma formu</Link></p>}
     {kind === 'privacy' && <p><Link className="text-link" to="/kvkk">KVKK aydınlatma metni</Link></p>}
@@ -95,7 +98,7 @@ export function SalesContractPage() {
     <div className="kicker">BİLGİLENDİRME</div><h1>Mesafeli satış sözleşmesi</h1>
     {contract.isPending ? <div className="skeleton" /> :
       contract.isError ? <div className="notice"><p>Sözleşme şu anda alınamadı.</p><button className="button secondary" onClick={() => contract.refetch()}>Tekrar dene</button></div> :
-      !contract.data.complete ? <div className="notice">Ücretli üyelik satışı henüz açık değil. Satış açılınca sözleşme burada yayımlanır.</div> :
+      !contract.data.complete ? <div className="notice">Sitede ücretli üyelik satışı yapılmıyor.</div> :
       <><p className="muted">Sürüm {contract.data.version}. Seçtiğin paketin bilgileri satın alma adımında bu metne eklenir.</p>
         {contract.data.documents.map(d => <article key={d.title}><h2>{d.title}</h2><DocumentView document={d} /></article>)}</>}
     <p><Link className="text-link" to="/iade">İptal ve iade koşulları</Link></p>

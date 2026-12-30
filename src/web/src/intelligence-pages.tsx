@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { FileText, MessageCircle, RefreshCw, Send, Sparkles, Trash2, Upload } from 'lucide-react'
 import { api, ApiError } from './api'
+import { PlansLink } from './sales'
 
 type Consent = { providerId: string; providerName: string; configured: boolean; granted: boolean; updatedAt: string | null }
 export type Draft = { summary: string; skills: string[]; experienceMonths: number | null; education: string; goals: string[] }
@@ -11,7 +12,7 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : '
 const date = (value: string) => new Date(value).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' })
 function AccessError({ error, retry }: { error: unknown; retry: () => void }) {
   return <div className="notice">{error instanceof ApiError && error.status === 403 ?
-    <><p>Bu özellik için ilgili aktif üyelik gerekiyor.</p><Link className="button secondary" to="/paketler">Paketleri incele</Link></> :
+    <><p>Bu özellik için ilgili aktif üyelik gerekiyor.</p><PlansLink /></> :
     <><p>{errorText(error)}</p><button className="button secondary" onClick={retry}>Tekrar dene</button></>}</div>
 }
 function Heading({ title, text }: { title: string; text: string }) {

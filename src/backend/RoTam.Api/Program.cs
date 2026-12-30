@@ -317,8 +317,10 @@ app.MapAdminJobs();
 app.MapSavedSearches();
 var api = app.MapGroup("/api/v1");
 SalesTerms.Map(api);
-api.MapGet("/plans", async (CareerDbContext db, Microsoft.Extensions.Caching.Distributed.IDistributedCache cache, FeatureStatus status, CancellationToken ct) =>
+api.MapGet("/plans", async (CareerDbContext db, Microsoft.Extensions.Caching.Distributed.IDistributedCache cache, FeatureStatus status, SalesTerms terms, CancellationToken ct) =>
 {
+    // Satış kapalıyken paket ve fiyat yayımlanmaz.
+    if (!terms.IsOpen) return Results.Ok(Array.Empty<object>());
     var cached = await cache.GetStringAsync("public:plans", ct);
     if (!string.IsNullOrEmpty(cached)) return Results.Content(cached, "application/json");
     var plans = await db.Plans.AsNoTracking().Where(p => p.IsActive).Select(p => new
@@ -369,7 +371,7 @@ api.MapPut("/me/profile", async (ProfileInput input, ClaimsPrincipal user, Caree
 }).RequireAuthorization();
 api.MapGet("/me/subscription", async (ClaimsPrincipal user, CareerDbContext db, CancellationToken ct) =>
     await db.Subscriptions.AsNoTracking().Where(x => x.UserId == user.UserId())
-        .OrderByDescending(x => x.CreatedAt).Select(x => new { x.Id, x.PlanId, Status = x.Status.ToString(),
+        .OrderByDescending(x => x.CreatedAt).Select(x => new { x.Id, x.PlanId, PlanName = db.Plans.Where(p => p.Id == x.PlanId).Select(p => p.Name).FirstOrDefault(), Status = x.Status.ToString(),
             x.StartDate, x.EndDate, x.RenewalDate, x.AutoRenew }).ToListAsync(ct)).RequireAuthorization();
 app.Run();
 

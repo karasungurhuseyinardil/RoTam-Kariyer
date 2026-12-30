@@ -120,7 +120,7 @@ class ApiClient {
     final detail = data is Map ? (data['error'] ?? data['detail']) : null;
     final path = e.requestOptions.path;
     if ((status == 401 || status == 403) && (path.startsWith('/jobs') || path.startsWith('/public-jobs'))) {
-      return ApiFailure('İlanlar üyelere özel. Görmek için giriş yapıp bir üyelik paketi seç.', status);
+      return ApiFailure('İlanlar üyelere özel. Görmek için hesabında aktif bir üyelik olması gerekiyor.', status);
     }
     if (detail is String && detail.isNotEmpty) return ApiFailure(detail, status);
     return ApiFailure(switch (status) {

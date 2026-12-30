@@ -5,11 +5,12 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { ArrowRight, Bookmark, CheckCircle2, ChevronRight, ClipboardList, CreditCard, LayoutDashboard, LogOut, Map, Receipt, BellRing, Settings, Settings2, ShieldCheck, UserRound, Compass, Menu, X, GraduationCap, BriefcaseBusiness, FileText, Target, Sparkles, MessageCircle, Bell } from 'lucide-react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { api, ApiError, type AccountSummary, type Plan, type Profile, type Subscription } from './api'
+import { api, ApiError, type AccountSummary, type Profile, type Subscription } from './api'
 import { useAuth, useMembership } from './auth'
 import { Brand, ThemeToggle } from './components'
 import { employmentTypes, workModels } from './features/jobs/filters'
 import type { Draft } from './intelligence-pages'
+import { PlansLink, useSalesOpen } from './sales'
 
 async function getProfile() {
   try { return await api<Profile>('/me/profile') }
@@ -21,6 +22,11 @@ function useProfile() { return useQuery({ queryKey: profileKey, queryFn: getProf
 function useSubscriptions() {
   return useQuery({ queryKey: subscriptionKey, queryFn: () => api<Subscription[]>('/me/subscription') })
 }
+/** Bağlı servisi olmayan özellikler menüde yer almaz. */
+function useAvailable() {
+  const features = useQuery({ queryKey: ['features'], queryFn: () => api<{ code: string; available?: boolean }[]>('/features') })
+  return (...codes: string[]) => features.data ? codes.some(c => features.data.some(f => f.code === c && f.available !== false)) : features.isError
+}
 function currentSubscription(items: Subscription[] = []) {
   const now = Date.now()
   return items.find(s => ['Active', 'Cancelled'].includes(s.status) && Date.parse(s.startDate) <= now && now < Date.parse(s.endDate))
@@ -30,20 +36,21 @@ export function MemberLayout() {
   const navigate = useNavigate()
   const [menu, setMenu] = useState(false)
   const account = useQuery({ queryKey: ['me', 'account'], queryFn: () => api<AccountSummary>('/me/account'), retry: false })
+  const salesOpen = useSalesOpen(), available = useAvailable()
   const links = [
     { to: '/panel', label: 'Genel bakış', icon: LayoutDashboard, end: true },
     { to: '/panel/profil', label: 'Kariyer profilim', icon: UserRound },
-    { to: '/panel/abonelik', label: 'Aboneliğim', icon: CreditCard },
-    { to: '/panel/faturalar', label: 'Fatura geçmişi', icon: Receipt },
+    { to: '/panel/abonelik', label: 'Üyeliğim', icon: CreditCard },
+    { to: '/panel/faturalar', label: 'Fatura geçmişi', icon: Receipt, hidden: !salesOpen },
     { to: '/panel/kpss', label: 'KPSS profilim', icon: GraduationCap },
-    { to: '/panel/cv', label: 'CV ve analiz', icon: FileText },
+    { to: '/panel/cv', label: 'CV ve analiz', icon: FileText, hidden: !available('cv_analysis') },
     { to: '/panel/eslesmeler', label: 'İş eşleşmelerim', icon: Target },
     { to: '/panel/kayitli-ilanlar', label: 'Favori ilanlar', icon: Bookmark },
     { to: '/panel/kayitli-aramalar', label: 'Kayıtlı aramalar', icon: BellRing },
     { to: '/panel/basvurular', label: 'Başvurularım', icon: ClipboardList },
-    { to: '/panel/gelisim', label: 'Yol haritası & Mülakat', icon: Map },
-    { to: '/panel/ai', label: 'AI kariyer asistanı', icon: Sparkles },
-    { to: '/panel/whatsapp', label: 'WhatsApp', icon: MessageCircle },
+    { to: '/panel/gelisim', label: 'Yol haritası & Mülakat', icon: Map, hidden: !available('roadmap', 'interview', 'career_report') },
+    { to: '/panel/ai', label: 'AI kariyer asistanı', icon: Sparkles, hidden: !available('ai_chat') },
+    { to: '/panel/whatsapp', label: 'WhatsApp', icon: MessageCircle, hidden: !available('whatsapp') },
     { to: '/panel/bildirimler', label: 'Bildirimler', icon: Bell },
     { to: '/panel/ayarlar', label: 'Hesap ve KVKK', icon: Settings },
   ]
@@ -56,11 +63,11 @@ export function MemberLayout() {
       <div className="sidebar-brand"><Brand /><div className="inline-actions"><ThemeToggle /><button className="menu-toggle" onClick={() => setMenu(!menu)} aria-label="Gezinmeyi aç veya kapat">{menu ? <X /> : <Menu />}</button></div></div>
       <div className="sidebar-content">
         <div className="sidebar-label">ÇALIŞMA ALANI</div>
-        <nav className="member-nav" onClick={() => setMenu(false)}>{links.map(({ to, label, icon: Icon, end }) =>
+        <nav className="member-nav" onClick={() => setMenu(false)}>{links.filter(l => !l.hidden).map(({ to, label, icon: Icon, end }) =>
           <NavLink end={end} key={to} to={to}><Icon size={20} /> {label}</NavLink>)}
           {account.data?.roles.includes('Admin') && <NavLink to="/admin"><ShieldCheck size={20} /> Yönetim paneli</NavLink>}</nav>
         <div className="sidebar-label">KEŞFET</div>
-        <nav className="member-nav"><Link to="/ilanlar"><BriefcaseBusiness size={20} /> İlan keşfi</Link><Link to="/paketler"><Settings2 size={20} /> Paketler</Link><Link to="/"><Compass size={20} /> Ana sayfa</Link></nav>
+        <nav className="member-nav"><Link to="/ilanlar"><BriefcaseBusiness size={20} /> İlan keşfi</Link>{salesOpen && <Link to="/paketler"><Settings2 size={20} /> Paketler</Link>}<Link to="/"><Compass size={20} /> Ana sayfa</Link></nav>
         <button className="signout" onClick={signOut}><LogOut size={19} /> Çıkış yap</button>
       </div>
     </aside>
@@ -74,11 +81,12 @@ export function Dashboard() {
   const profile = useProfile(), subscriptions = useSubscriptions()
   const { isPaidMember, isCheckingMembership, account } = useMembership()
   const notifications = useQuery({ queryKey: ['notifications', 1], queryFn: () => api<{ id: string; readAt: string | null }[]>('/me/notifications?page=1') })
+  const hasAi = useAvailable()('ai_chat')
   const current = currentSubscription(subscriptions.data)
   const unreadCount = notifications.data?.filter(n => !n.readAt).length ?? 0
   const showFallback = !isPaidMember && !isCheckingMembership && (profile.isError || subscriptions.isError)
   return <>
-    <div className="member-heading"><div className="kicker">ÖZET</div><h1>{profile.data?.fullName ? 'Merhaba, ' + profile.data.fullName : 'Kariyer özetin'}</h1><p>Profilini, abonelik durumunu ve kayıtlı başvurularını buradan takip edebilirsin.</p></div>
+    <div className="member-heading"><div className="kicker">ÖZET</div><h1>{profile.data?.fullName ? 'Merhaba, ' + profile.data.fullName : 'Kariyer özetin'}</h1><p>Profilini, üyelik durumunu ve kayıtlı başvurularını buradan takip edebilirsin.</p></div>
     <div className="member-banner"><span className="banner-icon"><Compass size={28} /></span><div><h2>Profil bilgilerini güncel tut</h2><p>Beceri, deneyim ve şehir tercihlerini doldurarak ilan eşleşmelerini iyileştir.</p></div><Link className="button primary" to="/panel/profil">Profili düzenle <ArrowRight size={17} /></Link></div>
     <div className="dashboard-grid">
       <article className="dashboard-card"><span className="feature-icon blue"><UserRound size={23} /></span><h2>Kariyer profilim</h2>
@@ -87,15 +95,15 @@ export function Dashboard() {
       </article>
       <article className="dashboard-card"><span className="feature-icon teal"><CreditCard size={23} /></span><h2>Üyelik durumum</h2>
         {subscriptions.isPending ? <div className="skeleton small" /> : subscriptions.isError && !showFallback ? <LoadError retry={subscriptions.refetch} /> :
-          <><p>{account?.activePlan ? `${account.activePlan.name} · Bitiş ${new Date(account.activePlan.endDate).toLocaleDateString('tr-TR')}` : current ? 'Aktif üyeliğin bulunuyor.' : 'Şu anda aktif bir üyeliğin bulunmuyor.'}</p><Link className="text-link" to="/panel/abonelik">Aboneliği incele <ChevronRight size={17} /></Link></>}
+          <><p>{account?.activePlan ? `${account.activePlan.name} · Bitiş ${new Date(account.activePlan.endDate).toLocaleDateString('tr-TR')}` : current ? 'Aktif üyeliğin bulunuyor.' : 'Şu anda aktif bir üyeliğin bulunmuyor.'}</p><Link className="text-link" to="/panel/abonelik">Üyeliğimi gör <ChevronRight size={17} /></Link></>}
       </article>
       <article className="dashboard-card"><span className="feature-icon blue"><Bookmark size={23} /></span><h2>Takip ve başvurular</h2>
         <p>Kayıtlı ilanlarını ve başvuru aşamalarını tek listeden yönet.</p>
         <div className="inline-actions"><Link className="text-link" to="/panel/kayitli-ilanlar">Kayıtlı ilanlar</Link><Link className="text-link" to="/panel/basvurular">Başvurularım</Link></div>
       </article>
-      <article className="dashboard-card"><span className="feature-icon teal"><Bell size={23} /></span><h2>Bildirimler & RoTam AI</h2>
-        <p>{unreadCount > 0 ? `${unreadCount} okunmamış ilanın veya duyurun var.` : 'Yeni ilan önerileri ve RoTam AI asistanı hazır.'}</p>
-        <div className="inline-actions"><Link className="text-link" to="/panel/bildirimler">Bildirimler</Link><Link className="text-link" to="/panel/ai">RoTam AI</Link></div>
+      <article className="dashboard-card"><span className="feature-icon teal"><Bell size={23} /></span><h2>{hasAi ? 'Bildirimler & RoTam AI' : 'Bildirimler'}</h2>
+        <p>{unreadCount > 0 ? `${unreadCount} okunmamış ilanın veya duyurun var.` : 'Okunmamış bildirimin yok.'}</p>
+        <div className="inline-actions"><Link className="text-link" to="/panel/bildirimler">Bildirimler</Link>{hasAi && <Link className="text-link" to="/panel/ai">RoTam AI</Link>}</div>
       </article>
     </div>
     <div className="notice subdued"><strong>İlan keşfi</strong><p>Kamu ve özel sektör ilanlarını kaynaklarıyla incele.</p><Link className="text-link" to="/ilanlar">İlanlara git <ArrowRight size={16} /></Link></div>
@@ -181,28 +189,27 @@ export function ProfilePage() {
 export function SubscriptionPage() {
   const client = useQueryClient()
   const subscriptions = useSubscriptions()
-  const plans = useQuery({ queryKey: ['plans'], queryFn: () => api<Plan[]>('/plans'), retry: false })
+  const salesOpen = useSalesOpen()
   const cancel = useMutation({
     mutationFn: () => api('/me/subscription/cancel', { method: 'POST' }),
     onSuccess: () => { client.invalidateQueries({ queryKey: subscriptionKey }); client.invalidateQueries({ queryKey: ['me', 'account'] }) },
   })
   const current = currentSubscription(subscriptions.data)
-  const name = (id: string) => plans.data?.find(p => p.id === id)?.name || 'Üyelik'
-  return <><div className="member-heading"><div className="kicker">ÜYELİK</div><h1>Aboneliğim</h1><p>Abonelik durumunu ve geçmişini incele.</p></div>
+  return <><div className="member-heading"><div className="kicker">ÜYELİK</div><h1>Üyeliğim</h1><p>Üyelik durumunu ve geçmişini incele.</p></div>
     {subscriptions.isPending ? <div className="skeleton" /> : subscriptions.isError ? <LoadError retry={subscriptions.refetch} /> :
       <div className="dashboard-card"><span className="feature-icon teal"><CreditCard size={23} /></span>
-        <h2>{current ? name(current.planId) : 'Aktif abonelik yok'}</h2>
-        <p>{current ? 'Erişim bitişi ' + new Date(current.endDate).toLocaleDateString('tr-TR') + (current.autoRenew ? ' · Otomatik yenileme açık' : ' · Yenileme kapalı') : 'Paket özelliklerini karşılaştırabilirsin.'}</p>
+        <h2>{current ? current.planName || 'Üyelik' : 'Aktif üyelik yok'}</h2>
+        <p>{current ? 'Erişim bitişi ' + new Date(current.endDate).toLocaleDateString('tr-TR') + (current.autoRenew ? ' · Otomatik yenileme açık' : '') : 'Hesabında tanımlı bir üyelik bulunmuyor.'}</p>
         <div className="inline-actions">
-          <Link className="text-link" to="/paketler">Paketleri incele <ArrowRight size={17} /></Link>
-          <Link className="text-link" to="/panel/faturalar">Fatura geçmişi <ArrowRight size={17} /></Link>
+          <PlansLink className="text-link">Paketleri incele <ArrowRight size={17} /></PlansLink>
+          {salesOpen && <Link className="text-link" to="/panel/faturalar">Fatura geçmişi <ArrowRight size={17} /></Link>}
           {current && current.status === 'Active' && current.autoRenew && <button className="button secondary" disabled={cancel.isPending}
             onClick={() => { if (window.confirm('Otomatik yenileme iptal edilsin mi? Mevcut dönem sonuna kadar erişimin devam eder.')) cancel.mutate() }}>
             Otomatik yenilemeyi iptal et</button>}
         </div>
         {cancel.isError && <div className="error-box">{cancel.error.message}</div>}
       </div>}
-    {subscriptions.data && subscriptions.data.length > 0 && <div className="history"><h2>Abonelik geçmişi</h2>
-      {subscriptions.data.map(s => <div className="history-row" key={s.id}><strong>{name(s.planId)}</strong><span>{{ Active: 'Aktif', Cancelled: 'İptal edildi', Pending: 'Bekliyor', Expired: 'Süresi doldu', Refunded: 'İade edildi', PastDue: 'Ödeme gecikti' }[s.status] || s.status}</span><span>{new Date(s.endDate).toLocaleDateString('tr-TR')}</span></div>)}</div>}
+    {subscriptions.data && subscriptions.data.length > 0 && <div className="history"><h2>Üyelik geçmişi</h2>
+      {subscriptions.data.map(s => <div className="history-row" key={s.id}><strong>{s.planName || 'Üyelik'}</strong><span>{{ Active: 'Aktif', Cancelled: 'İptal edildi', Pending: 'Bekliyor', Expired: 'Süresi doldu', Refunded: 'İade edildi', PastDue: 'Ödeme gecikti' }[s.status] || s.status}</span><span>{new Date(s.endDate).toLocaleDateString('tr-TR')}</span></div>)}</div>}
   </>
 }

@@ -32,9 +32,9 @@ public static class SavedSearchEndpoints
         if (input.Name?.Trim() is not { Length: >= 2 and <= 100 } || !Enum.IsDefined(input.EmailFrequency)) return Problem(400, "Aramaya 2–100 karakterlik bir ad ver.");
         if (input.Criteria is null || !input.Criteria.IsValid || input.Criteria.Clean().IsEmpty) return Problem(400, "En az bir geçerli filtre seç.");
         if (input.Criteria.Clean().NeedsAdvanced && !(await limits.Get(user, "advanced_filters", false, ct)).Allowed)
-            return Problem(403, "Bu filtreler gelişmiş filtreleme içeren paketlerde kullanılabilir.");
+            return Problem(403, "Bu filtreler üyeliğinde açık değil.");
         if (input.EmailFrequency != EmailFrequency.None && !(await limits.Get(user, EmailFeature(input.EmailFrequency), false, ct)).Allowed)
-            return Problem(403, "Seçtiğin e-posta sıklığı paketinde yok.");
+            return Problem(403, "Seçtiğin e-posta sıklığı üyeliğinde açık değil.");
         return null;
     }
 
@@ -56,7 +56,7 @@ public static class SavedSearchEndpoints
             var uid = user.UserId();
             var limit = await limits.Get(user, PlanCatalog.SavedSearches, false, ct);
             if (limit.Max is int max && await db.SavedSearches.CountAsync(s => s.UserId == uid, ct) >= max)
-                return Problem(403, $"Paketinle en fazla {max} arama kaydedebilirsin.");
+                return Problem(403, $"Üyeliğinle en fazla {max} arama kaydedebilirsin.");
             var row = new SavedSearch { UserId = uid, Name = input.Name!.Trim(), Criteria = JsonSerializer.Serialize(input.Criteria!.Clean(), Json), EmailFrequency = input.EmailFrequency };
             db.SavedSearches.Add(row);
             await db.SaveChangesAsync(ct);
