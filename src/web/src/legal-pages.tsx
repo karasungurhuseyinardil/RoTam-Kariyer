@@ -66,7 +66,7 @@ function SellerSection({ title, query }: { title: string; query: ReturnType<type
     {seller ? <p>{seller.name}<br />E-posta: <a className="text-link" href={'mailto:' + seller.email}>{seller.email}</a></p> :
       query.isPending ? <p role="status">Bilgiler yükleniyor…</p> :
       query.isError ? <p>Bilgiler şu anda alınamadı. <button className="button secondary" onClick={() => query.refetch()}>Tekrar dene</button></p> :
-      <p>RoTam Kariyer. Satıcı bilgileri henüz tamamlanmadı, bu bilgiler tamamlanana kadar ücretli üyelik satılmaz. İletişim: <a className="text-link" href={'mailto:' + fallbackEmail}>{fallbackEmail}</a></p>}
+      <p>RoTam Kariyer. Ücretli üyelik satışı henüz açık değil. İletişim: <a className="text-link" href={'mailto:' + fallbackEmail}>{fallbackEmail}</a></p>}
   </section>
 }
 const Lines = ({ text }: { text: string }) => <p style={{ whiteSpace: 'pre-line' }}>{text}</p>
@@ -95,7 +95,7 @@ export function SalesContractPage() {
     <div className="kicker">BİLGİLENDİRME</div><h1>Mesafeli satış sözleşmesi</h1>
     {contract.isPending ? <div className="skeleton" /> :
       contract.isError ? <div className="notice"><p>Sözleşme şu anda alınamadı.</p><button className="button secondary" onClick={() => contract.refetch()}>Tekrar dene</button></div> :
-      !contract.data.complete ? <div className="notice">Satıcı bilgileri henüz tamamlanmadı. Bu bilgiler tamamlanana kadar ücretli üyelik satılmaz.</div> :
+      !contract.data.complete ? <div className="notice">Ücretli üyelik satışı henüz açık değil. Satış açılınca sözleşme burada yayımlanır.</div> :
       <><p className="muted">Sürüm {contract.data.version}. Seçtiğin paketin bilgileri satın alma adımında bu metne eklenir.</p>
         {contract.data.documents.map(d => <article key={d.title}><h2>{d.title}</h2><DocumentView document={d} /></article>)}</>}
     <p><Link className="text-link" to="/iade">İptal ve iade koşulları</Link></p>

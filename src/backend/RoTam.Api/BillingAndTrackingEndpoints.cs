@@ -114,8 +114,8 @@ public static class BillingAndTrackingEndpoints
             var provider = providers.FirstOrDefault(p => p.IsConfigured);
             if (provider is null)
                 return Problem(503, "Ödeme sağlayıcısı henüz yapılandırılmadı.");
-            if (!terms.Seller.IsComplete)
-                return Problem(503, "Satıcı bilgileri tamamlanmadığı için satın alma henüz kapalı.");
+            if (!terms.IsOpen)
+                return Problem(503, "Ücretli üyelik satışı henüz açık değil.");
             if (input.AcceptedContractVersion != SalesDocuments.Version)
                 return Problem(409, "Güncel ön bilgilendirme formunu ve mesafeli satış sözleşmesini onaylaman gerekiyor. Sayfayı yenileyip tekrar dene.");
 

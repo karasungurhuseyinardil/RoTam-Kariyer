@@ -31,7 +31,7 @@ describe('satın alma onayı', () => {
     await userEvent.click(screen.getByRole('button', { name: /Siparişi onayla/ }))
     expect((await screen.findByRole('alert')).textContent).toContain('Sayfayı yenile')
   })
-  it('satıcı bilgisi eksikken satın alma kapalıdır', async () => {
+  it('satış açılmadan satın alma kapalıdır', async () => {
     mockApi({ 'GET /plans': plans, 'GET /legal/sales-contract': { complete: false, version: 'v1', documents: [] } }, {})
     page()
     expect(await screen.findByText('Satın alma henüz kapalı')).toBeTruthy()
@@ -45,11 +45,11 @@ describe('yasal metinler', () => {
     expect(await screen.findByText(/Örnek Satıcı/)).toBeTruthy()
     expect(screen.getByText(/satici@example.com adresine gönder/)).toBeTruthy()
   })
-  it('eksik satıcı bilgisi gizlenmez', async () => {
+  it('satışın kapalı olduğu yazılır', async () => {
     vi.stubGlobal('scrollTo', () => {})
     mockApi({ 'GET /legal/seller': { complete: false, seller: null }, 'GET /legal/sales-contract': { complete: false, version: 'v1', documents: [] } })
     show(<><LegalPage kind="refund" /><SalesContractPage /></>)
-    expect(await screen.findByText(/henüz tamamlanmadı, bu bilgiler/)).toBeTruthy()
-    expect(await screen.findByText(/Satıcı bilgileri henüz tamamlanmadı\. Bu/)).toBeTruthy()
+    expect(await screen.findByText(/satışı henüz açık değil. İletişim/)).toBeTruthy()
+    expect(await screen.findByText(/Satış açılınca sözleşme/)).toBeTruthy()
   })
 })

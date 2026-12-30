@@ -86,14 +86,29 @@ public sealed class SalesTests(TestApp app)
         foreach (var detail in new[] { "1111111111", "Test adresi", "05550000000" }) Assert.Contains(detail, shown);
     }
 
-    [DbFact]
-    public async Task Missing_seller_details_keep_sales_closed()
+    [DbTheory]
+    [InlineData("Legal:Seller:Address", " ")]
+    [InlineData("Legal:SalesOpen", "false")]
+    public async Task Closed_sales_take_no_payment_and_reveal_nothing(string key, string value)
     {
-        using var closed = app.WithWebHostBuilder(b => b.UseSetting("Legal:Seller:Address", " "));
+        using var closed = app.WithWebHostBuilder(b => b.UseSetting(key, value));
         var (_, member) = await app.User();
         var client = closed.CreateClient();
         client.DefaultRequestHeaders.Authorization = member.DefaultRequestHeaders.Authorization;
-        Assert.False((bool)(await TestApp.Json(await client.GetAsync("/api/v1/legal/seller")))["complete"]!);
+        foreach (var path in new[] { "/api/v1/legal/seller", "/api/v1/legal/sales-contract", $"/api/v1/legal/sales-contract?planPriceId={Price}" })
+        {
+            var text = await client.GetStringAsync(path);
+            Assert.Contains("\"complete\":false", text);
+            foreach (var hidden in new[] { "Test Sat", "1111111111", "Test adresi", "05550000000", "satici@example.com" }) Assert.DoesNotContain(hidden, text);
+        }
         await TestApp.Json(await client.PostAsJsonAsync("/api/v1/billing/checkout", new { planPriceId = Price, acceptedContractVersion = SalesDocuments.Version }), HttpStatusCode.ServiceUnavailable);
+    }
+}
+
+public sealed class DbTheoryAttribute : TheoryAttribute
+{
+    public DbTheoryAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(TestApp.Connection)) Skip = "ROTAM_TEST_DB tanımlı değil.";
     }
 }

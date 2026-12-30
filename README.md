@@ -46,7 +46,7 @@ Entegrasyon testleri `ROTAM_TEST_DB` tanımlı değilse atlanır. İlan servisi 
 ## Ödeme ve Mağaza Ortam Değişkenleri
 
 - **Web (Shopier)**: `Payments__Shopier__AccessToken` (kişisel erişim anahtarı). Boşken satın alma kapalıdır; bildirim aboneliği açılışta kendiliğinden kurulur.
-- **Satıcı bilgileri**: `Legal__Seller__Name`, `Legal__Seller__TaxId`, `Legal__Seller__TaxOffice` (isteğe bağlı), `Legal__Seller__Address`, `Legal__Seller__Phone`, `Legal__Seller__Email`. Ad ve e-posta herkese, diğerleri yalnızca satın alma adımındaki üyeye gösterilir; eksikse satın alma kapalıdır. Sözleşme metni `SalesDocuments.cs` içindedir; metin değişince `Version` da değişmelidir.
+- **Satıcı bilgileri**: `Legal__Seller__Name`, `Legal__Seller__TaxId`, `Legal__Seller__TaxOffice` (isteğe bağlı), `Legal__Seller__Address`, `Legal__Seller__Phone`, `Legal__Seller__Email`. Ad ve e-posta herkese, diğerleri yalnızca satın alma adımındaki üyeye gösterilir; eksikse satın alma kapalıdır. `Legal__SalesOpen=true` olmadan satış açılmaz ve bu bilgiler kimseye gösterilmez. Sözleşme metni `SalesDocuments.cs` içindedir; metin değişince `Version` da değişmelidir.
 - **Web (iyzico)**: `Payments__Iyzico__Enabled=true`, `Payments__Iyzico__BaseUrl`, `Payments__Iyzico__ApiKey`, `Payments__Iyzico__SecretKey`, `Payments__Iyzico__WebhookSecret`
 - **Apple App Store**: `StoreBilling__Apple__Enabled=true`, `StoreBilling__Apple__KeyId`, `StoreBilling__Apple__IssuerId`, `StoreBilling__Apple__PrivateKey`
 - **Google Play**: `StoreBilling__Google__Enabled=true`, `StoreBilling__Google__PackageName`, `StoreBilling__Google__ServiceAccountJson`

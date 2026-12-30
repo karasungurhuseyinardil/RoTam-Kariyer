@@ -119,7 +119,7 @@ public sealed class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
         {
             ["ConnectionStrings:Career"] = Connection!, ["Jwt:Key"] = new string('k', 40), ["Jobs:Enabled"] = "false", ["KeepAlive:Enabled"] = "false",
             ["JobHub:BaseUrl"] = "http://localhost:1", ["JobHub:ServiceKey"] = FakeHub.Key, ["Client:BaseUrl"] = "https://site.example",
-            ["Email:From"] = "test@example.com", ["Email:Brevo:ApiKey"] = "test", ["Payments:Shopier:AccessToken"] = "test", ["Legal:Seller:Name"] = "Test Satıcı", ["Legal:Seller:TaxId"] = "1111111111",
+            ["Email:From"] = "test@example.com", ["Email:Brevo:ApiKey"] = "test", ["Payments:Shopier:AccessToken"] = "test", ["Legal:SalesOpen"] = "true", ["Legal:Seller:Name"] = "Test Satıcı", ["Legal:Seller:TaxId"] = "1111111111",
             ["Legal:Seller:Address"] = "Test adresi", ["Legal:Seller:Phone"] = "05550000000", ["Legal:Seller:Email"] = "satici@example.com"
         }) builder.UseSetting(key, value);
         builder.ConfigureTestServices(services =>

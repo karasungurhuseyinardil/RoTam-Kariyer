@@ -44,6 +44,9 @@ services:
       - key: Payments__Shopier__AccessToken
         sync: false
       # Ad ve e-posta herkese, vergi no, adres ve telefon yalnızca satın alma adımındaki üyeye görünür. Biri eksikse satın alma kapalı kalır.
+      # Legal__SalesOpen "true" olmadan satış açılmaz ve satıcı bilgileri kimseye gösterilmez.
+      - key: Legal__SalesOpen
+        sync: false
       - key: Legal__Seller__Name
         sync: false
       - key: Legal__Seller__TaxId

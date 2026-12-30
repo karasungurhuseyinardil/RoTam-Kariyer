@@ -37,6 +37,9 @@ public sealed class SalesTerms(CareerDbContext db, IConfiguration config, Featur
             features.Where(f => !status.IsAvailable(f.Feature)).Select(Name).ToList()));
     }
 
+    /// <summary>Satış ayrıca açılmadıkça satıcı bilgileri kayıtlı olsa bile hiçbir yerde gösterilmez ve ödeme alınmaz.</summary>
+    public bool IsOpen => config.GetValue("Legal:SalesOpen", false) && Seller.IsComplete;
+
     /// <summary>Onaylanan metni olduğu gibi saklar; ispat ve alıcıya gönderim bu kayıttan yapılır.</summary>
     public static SubscriptionEvent Record(Guid subscriptionId, IReadOnlyList<SalesDocument> documents, DateTime now) => new()
     {
@@ -80,7 +83,7 @@ public sealed class SalesTerms(CareerDbContext db, IConfiguration config, Featur
         api.MapGet("/legal/seller", (SalesTerms terms) =>
         {
             var seller = terms.Seller;
-            return Results.Ok(new { complete = seller.IsComplete, seller = seller.IsComplete ? new { seller.Name, seller.Email } : null });
+            return Results.Ok(new { complete = terms.IsOpen, seller = terms.IsOpen ? new { seller.Name, seller.Email } : null });
         });
         api.MapGet("/legal/sales-contract", async (Guid? planPriceId, ClaimsPrincipal user, HttpContext http, SalesTerms terms, CareerDbContext db, CancellationToken ct) =>
         {
@@ -88,7 +91,7 @@ public sealed class SalesTerms(CareerDbContext db, IConfiguration config, Featur
             // Siparişli metin satıcının kişisel bilgilerini içerir; yalnızca giriş yapmış üye görür.
             if (planPriceId is not null && user.Identity?.IsAuthenticated != true) return Results.Unauthorized();
             var seller = terms.Seller;
-            if (!seller.IsComplete) return Results.Ok(new { complete = false, version = SalesDocuments.Version, documents = Array.Empty<SalesDocument>() });
+            if (!terms.IsOpen) return Results.Ok(new { complete = false, version = SalesDocuments.Version, documents = Array.Empty<SalesDocument>() });
             IReadOnlyList<SalesDocument>? documents;
             if (planPriceId is { } price)
             {
