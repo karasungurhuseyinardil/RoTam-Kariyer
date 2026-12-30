@@ -7,8 +7,8 @@ using RoTam.Infrastructure;
 /// <summary>Max boşsa sınırsızdır.</summary>
 public sealed record PlanLimit(bool Allowed, int? Max);
 
-/// <summary>Üyenin etkin paketlerindeki sınırlar. Değerler yönetim panelinden değiştirilir, kodda sabit değildir.</summary>
-public sealed class PlanLimits(CareerDbContext db)
+/// <summary>Üyenin etkin paketlerindeki sınırlar yönetim panelinden değiştirilir. Satış kapalıyken ücretsiz üyeliğin sınırları da sayılır, geniş olan geçerlidir.</summary>
+public sealed class PlanLimits(CareerDbContext db, IConfiguration config)
 {
     private static readonly TimeZoneInfo Turkey = FindTurkey();
     private static TimeZoneInfo FindTurkey() =>
@@ -30,6 +30,7 @@ public sealed class PlanLimits(CareerDbContext db)
             where s.UserId == user && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled)
                 && s.StartDate <= now && s.EndDate > now && f.Feature == feature
             select f.MonthlyQuota).ToListAsync(ct);
+        if (SalesTerms.IsFree(config, feature)) quotas.Add(FreeMembership.Features[feature]);
         return quotas.Count == 0 ? new(missingIsUnlimited, null) : new(true, PlanCatalog.Widest(quotas));
     }
 

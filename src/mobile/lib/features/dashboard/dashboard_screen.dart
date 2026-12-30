@@ -77,7 +77,9 @@ class DashboardScreen extends ConsumerWidget {
                             Text(
                               plan.isNotEmpty
                                   ? 'Aktif üyelik: ${plan['name'] ?? 'Üyelik'} · Bitiş ${dateText(plan['endDate'])}'
-                                  : 'Aktif üyeliğin bulunmuyor.',
+                                  : data['freeMembership'] == true
+                                      ? 'Ücretsiz üyesin. İlanlar ve kişisel araçlar açık.'
+                                      : 'Aktif üyeliğin bulunmuyor.',
                               style: const TextStyle(color: Color(0xFFC5D5EE)),
                             ),
                             const SizedBox(height: 12),

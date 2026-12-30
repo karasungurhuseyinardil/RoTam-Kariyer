@@ -14,7 +14,20 @@ describe('ilan keşfi', () => {
   it('üyeliği olmayana ilan istemez, paket duvarı gösterir', async () => {
     const calls = mockApi({})
     show(<JobDiscover />)
+    expect(await screen.findByText('İlanları görmek için ücretsiz üye ol')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Ücretsiz üye ol/ }).getAttribute('href')).toBe('/kayit')
+    expect(calls.some(c => c.path === '/jobs')).toBe(false)
+  })
+  it('satış kapalıyken paketi olmayan üye ilanları görür', async () => {
+    mockApi({ 'GET /jobs': page }, { plan: false, free: true })
+    show(<JobDiscover />)
+    expect(await screen.findByText('Backend Developer')).toBeTruthy()
+  })
+  it('satış açıkken paketi olmayan üye ilanları göremez', async () => {
+    const calls = mockApi({ 'GET /legal/seller': { complete: true, seller: { name: 'S', email: 's@example.com' } } }, { plan: false })
+    show(<JobDiscover />)
     expect(await screen.findByText('İlanlar üyelere özel')).toBeTruthy()
+    expect(await screen.findByText(/Paketleri incele/)).toBeTruthy()
     expect(calls.some(c => c.path === '/jobs')).toBe(false)
   })
   it('filtre, sıralama ve sayfa adrese yazılır; filtre değişince ilk sayfaya döner', async () => {

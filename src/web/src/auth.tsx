@@ -50,11 +50,11 @@ export function useAuth() {
   if (!context) throw new Error('AuthProvider gerekli')
   return context
 }
-/** İlanları yalnızca ücretli üyeler ve yöneticiler görebilir; asıl denetim API tarafındadır. */
+/** Satış kapalıyken ilanlar her üyeye açıktır, açıkken paket gerekir; asıl denetim API tarafındadır. */
 export function useJobAccess() {
   const { state } = useAuth()
   const { isPaidMember, isCheckingMembership, account } = useMembership()
-  const canView = state === 'member' && (isPaidMember || !!account?.roles.includes('Admin'))
+  const canView = state === 'member' && (isPaidMember || !!account?.freeMembership || !!account?.roles.includes('Admin'))
   return { canView, isChecking: state === 'loading' || (state === 'member' && isCheckingMembership && !canView) }
 }
 export function useMembership() {

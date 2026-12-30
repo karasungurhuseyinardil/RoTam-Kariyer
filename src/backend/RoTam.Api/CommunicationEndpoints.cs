@@ -62,10 +62,10 @@ public static class CommunicationEndpoints
         me.MapGet("/notification-preferences", async (ClaimsPrincipal user, CareerDbContext db, CancellationToken ct) =>
             Results.Ok(new { jobAlerts = await db.NotificationPreferences.Where(p => p.UserId == user.UserId())
                 .Select(p => p.JobAlerts).SingleOrDefaultAsync(ct) }));
-        me.MapPut("/notification-preferences", async (NotificationSettings input, ClaimsPrincipal user, CareerDbContext db, CancellationToken ct) =>
+        me.MapPut("/notification-preferences", async (NotificationSettings input, ClaimsPrincipal user, CareerDbContext db, PlanLimits limits, CancellationToken ct) =>
         {
             var uid = user.UserId();
-            if (input.JobAlerts && !await CommunicationRules.HasFeature(db, uid, "notifications", DateTime.UtcNow, ct))
+            if (input.JobAlerts && !(await limits.Get(uid, "notifications", false, ct)).Allowed)
                 return Error(403, "Bu bildirimler için ilgili aktif üyelik gerekiyor.");
             var pref = await db.NotificationPreferences.SingleOrDefaultAsync(p => p.UserId == uid, ct);
             if (pref is null) { pref = new NotificationPreference { UserId = uid }; db.NotificationPreferences.Add(pref); }

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using RoTam.Application;
 using RoTam.Domain;
 
@@ -84,6 +85,39 @@ public sealed class SalesTests(TestApp app)
         var (_, member) = await app.User();
         var shown = await member.GetStringAsync(order);
         foreach (var detail in new[] { "1111111111", "Test adresi", "05550000000" }) Assert.Contains(detail, shown);
+    }
+
+    [DbFact]
+    public async Task Site_is_free_for_members_while_sales_are_closed()
+    {
+        var job = await app.AddJob(j => { j.Seniority = "senior"; j.RequiredSkills = ["Python"]; });
+        using var closed = app.WithWebHostBuilder(b => b.UseSetting("Legal:SalesOpen", "false"));
+        var (uid, member) = await app.User();
+        var client = closed.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/jobs")).StatusCode);
+        client.DefaultRequestHeaders.Authorization = member.DefaultRequestHeaders.Authorization;
+        foreach (var path in new[] { "jobs", "jobs/advanced?seniority=senior", "public-jobs", "me/saved-jobs", "me/applications", "me/matches" })
+            Assert.True((await client.GetAsync("/api/v1/" + path)).IsSuccessStatusCode, path);
+        var searches = await TestApp.Json(await client.GetAsync("/api/v1/me/saved-searches"));
+        Assert.Equal(10, (int)searches["limit"]!);
+        Assert.Equal(["None", "Weekly", "Daily"], searches["frequencies"]!.AsArray().Select(f => (string)f!));
+        Assert.True((await client.PutAsJsonAsync("/api/v1/me/notification-preferences", new { jobAlerts = true })).IsSuccessStatusCode);
+        var account = await TestApp.Json(await client.GetAsync("/api/v1/me/account"));
+        Assert.True((bool)account["freeMembership"]!);
+        Assert.Null(account["activePlan"]);
+        // Asistanlar ücretli kalır; paket olmadan açılmaz.
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/me/conversations")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/v1/me/whatsapp/link", new { consent = true })).StatusCode);
+        Assert.DoesNotContain(account["features"]!.AsArray(), f => (string)f! is "whatsapp" or "ai_chat");
+        // Satış açılınca aynı üye için paket yeniden gerekir.
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/v1/jobs")).StatusCode);
+        Assert.False((bool)(await TestApp.Json(await member.GetAsync("/api/v1/me/account")))["freeMembership"]!);
+
+        // Profiline uyan ilan, paketi olmayan üyeye de bildirilir.
+        await app.Use(async db => { db.Profiles.Add(new UserProfile { UserId = uid, FullName = "Üye", Skills = "Python", City = "İstanbul" }); return await db.SaveChangesAsync(); });
+        await using var scope = closed.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<JobNotificationWorker>().Run(default);
+        Assert.True(await app.Use(db => db.Notifications.AnyAsync(n => n.UserId == uid && n.ReferenceId == job)));
     }
 
     [DbTheory]

@@ -8,6 +8,7 @@ import { useAuth, useMembership } from './auth'
 import { DEMO_PLANS } from './demoData'
 import { HeroSearch, HomeJobs } from './features/jobs/HomeJobs'
 import { featureNames, quotaText } from './plan-features'
+import { MemberBenefits } from './membership'
 import { PlansLink, useSalesOpen, useSeller } from './sales'
 
 const features = [
@@ -30,14 +31,20 @@ export function Home() {
             <Link className="button secondary large" to="/ilanlar">İlanlara göz at</Link>
           </div>
           <p style={{ fontSize: 15 }}>Eleman mı arıyorsun? <Link className="text-link" to="/ilan-ver">Ücretsiz ilan ver <ArrowRight size={15} /></Link></p>
-          <div className="hero-note"><span className="note-icon"><Check size={13} /></span> {salesOpen ? 'Kayıt ücretsiz; ilanlar ve kişisel araçlar üyelik paketiyle açılır.' : 'Kayıt ücretsiz; ilanlar ve kişisel araçlar hesabında üyelik tanımlıysa açılır.'}</div>
+          <div className="hero-note"><span className="note-icon"><Check size={13} /></span> {salesOpen ? 'Kayıt ücretsiz; ilanlar ve kişisel araçlar üyelik paketiyle açılır.' : 'Üyelik ücretsiz. Kart bilgisi istenmez.'}</div>
         </div>
         <HeroArtwork />
       </div>
       <div className="container"><HeroSearch /></div>
     </section>
     <HomeJobs />
-    <section className="feature-section" id="ozellikler">
+    {!salesOpen && state !== 'member' && <section className="feature-section" id="uye-ol"><div className="container">
+      <div className="section-heading"><div><div className="kicker">ÜYE OLUNCA</div><h2>Ücretsiz üyelikle neler açılır?</h2>
+        <p className="muted">Üye olmadan yalnızca ilan sayılarını ve meslek gruplarını görürsün.</p></div>
+        <Link className="button primary" to="/kayit">Ücretsiz üye ol <ArrowRight size={16} /></Link></div>
+      <MemberBenefits />
+    </div></section>}
+    {(salesOpen || state === 'member') && <section className="feature-section" id="ozellikler">
       <div className="container">
         <div className="section-heading"><div><div className="kicker">NELER VAR?</div><h2>İhtiyacın olan araçlar sade bir düzende</h2></div>
           <PlansLink className="text-link">Paketleri karşılaştır <ArrowUpRight size={17} /></PlansLink></div>
@@ -45,7 +52,7 @@ export function Home() {
           <article className="feature-card" key={name}><span className={'feature-icon ' + color}><Icon size={23} strokeWidth={1.8} /></span>
             <h3>{name}</h3><p>{text}</p></article>)}</div>
       </div>
-    </section>
+    </section>}
     <section className="steps-section" id="nasil-calisir"><div className="container">
       <div className="kicker">ADIM ADIM</div><h2>Nasıl kullanılır?</h2>
       <div className="steps-grid">{[
@@ -66,6 +73,10 @@ export function Home() {
             <h3>KPSS uygunluğu atanma garantisi verir mi?</h3>
             <p>Hayır. Minimum puan şartı ile geçmiş taban puan ayrı tutulur; eksik veya özel şart içeren kadrolarda kesin uygunluk iddia edilmez, resmi kılavuz esas alınır.</p>
           </article>
+          {!salesOpen && <article className="feature-card">
+            <h3>Site ücretli mi?</h3>
+            <p>Hayır. Üyelik ücretsizdir ve kart bilgisi istenmez. E-postanı doğrulayınca bütün ilanlar ve kişisel araçlar açılır.</p>
+          </article>}
           {salesOpen && <article className="feature-card">
             <h3>Üyelik otomatik yenilenir mi?</h3>
             <p>Hayır. Hiçbir pakette kartından kendiliğinden çekim yapılmaz. Süre bitince istersen yeniden satın alırsın; bitmeden alırsan yeni süre kalan günlerin üstüne eklenir.</p>

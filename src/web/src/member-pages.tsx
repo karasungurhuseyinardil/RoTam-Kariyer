@@ -10,6 +10,7 @@ import { useAuth, useMembership } from './auth'
 import { Brand, ThemeToggle } from './components'
 import { employmentTypes, workModels } from './features/jobs/filters'
 import type { Draft } from './intelligence-pages'
+import { MemberBenefits } from './membership'
 import { PlansLink, useSalesOpen } from './sales'
 
 async function getProfile() {
@@ -95,7 +96,7 @@ export function Dashboard() {
       </article>
       <article className="dashboard-card"><span className="feature-icon teal"><CreditCard size={23} /></span><h2>Üyelik durumum</h2>
         {subscriptions.isPending ? <div className="skeleton small" /> : subscriptions.isError && !showFallback ? <LoadError retry={subscriptions.refetch} /> :
-          <><p>{account?.activePlan ? `${account.activePlan.name} · Bitiş ${new Date(account.activePlan.endDate).toLocaleDateString('tr-TR')}` : current ? 'Aktif üyeliğin bulunuyor.' : 'Şu anda aktif bir üyeliğin bulunmuyor.'}</p><Link className="text-link" to="/panel/abonelik">Üyeliğimi gör <ChevronRight size={17} /></Link></>}
+          <><p>{account?.activePlan ? `${account.activePlan.name} · Bitiş ${new Date(account.activePlan.endDate).toLocaleDateString('tr-TR')}` : current ? 'Aktif üyeliğin bulunuyor.' : account?.freeMembership ? 'Ücretsiz üyesin. İlanlar ve kişisel araçlar açık.' : 'Şu anda aktif bir üyeliğin bulunmuyor.'}</p><Link className="text-link" to="/panel/abonelik">Üyeliğimi gör <ChevronRight size={17} /></Link></>}
       </article>
       <article className="dashboard-card"><span className="feature-icon blue"><Bookmark size={23} /></span><h2>Takip ve başvurular</h2>
         <p>Kayıtlı ilanlarını ve başvuru aşamalarını tek listeden yönet.</p>
@@ -190,6 +191,7 @@ export function SubscriptionPage() {
   const client = useQueryClient()
   const subscriptions = useSubscriptions()
   const salesOpen = useSalesOpen()
+  const free = !!useMembership().account?.freeMembership
   const cancel = useMutation({
     mutationFn: () => api('/me/subscription/cancel', { method: 'POST' }),
     onSuccess: () => { client.invalidateQueries({ queryKey: subscriptionKey }); client.invalidateQueries({ queryKey: ['me', 'account'] }) },
@@ -198,8 +200,8 @@ export function SubscriptionPage() {
   return <><div className="member-heading"><div className="kicker">ÜYELİK</div><h1>Üyeliğim</h1><p>Üyelik durumunu ve geçmişini incele.</p></div>
     {subscriptions.isPending ? <div className="skeleton" /> : subscriptions.isError ? <LoadError retry={subscriptions.refetch} /> :
       <div className="dashboard-card"><span className="feature-icon teal"><CreditCard size={23} /></span>
-        <h2>{current ? current.planName || 'Üyelik' : 'Aktif üyelik yok'}</h2>
-        <p>{current ? 'Erişim bitişi ' + new Date(current.endDate).toLocaleDateString('tr-TR') + (current.autoRenew ? ' · Otomatik yenileme açık' : '') : 'Hesabında tanımlı bir üyelik bulunmuyor.'}</p>
+        <h2>{current ? current.planName || 'Üyelik' : free ? 'Ücretsiz üyelik' : 'Aktif üyelik yok'}</h2>
+        <p>{current ? 'Erişim bitişi ' + new Date(current.endDate).toLocaleDateString('tr-TR') + (current.autoRenew ? ' · Otomatik yenileme açık' : '') : free ? 'Süresi yok, ödeme istenmez.' : 'Hesabında tanımlı bir üyelik bulunmuyor.'}</p>
         <div className="inline-actions">
           <PlansLink className="text-link">Paketleri incele <ArrowRight size={17} /></PlansLink>
           {salesOpen && <Link className="text-link" to="/panel/faturalar">Fatura geçmişi <ArrowRight size={17} /></Link>}
@@ -209,6 +211,7 @@ export function SubscriptionPage() {
         </div>
         {cancel.isError && <div className="error-box">{cancel.error.message}</div>}
       </div>}
+    {free && <section style={{ marginTop: 28 }}><h2 style={{ marginBottom: 14 }}>Üyeliğinde açık olanlar</h2><MemberBenefits /></section>}
     {subscriptions.data && subscriptions.data.length > 0 && <div className="history"><h2>Üyelik geçmişi</h2>
       {subscriptions.data.map(s => <div className="history-row" key={s.id}><strong>{s.planName || 'Üyelik'}</strong><span>{{ Active: 'Aktif', Cancelled: 'İptal edildi', Pending: 'Bekliyor', Expired: 'Süresi doldu', Refunded: 'İade edildi', PastDue: 'Ödeme gecikti' }[s.status] || s.status}</span><span>{new Date(s.endDate).toLocaleDateString('tr-TR')}</span></div>)}</div>}
   </>

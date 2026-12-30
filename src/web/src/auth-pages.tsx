@@ -6,15 +6,19 @@ import { ArrowRight, CheckCircle2, Compass, LockKeyhole, Mail } from 'lucide-rea
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from './api'
 import { useAuth } from './auth'
+import { BenefitList } from './membership'
+import { useSalesOpen } from './sales'
 
 const email = z.string().trim().email('Geçerli bir e-posta adresi girin.')
 const password = z.string().min(12, 'Parola en az 12 karakter olmalıdır.')
 const credentials = z.object({ email, password })
 type Credentials = z.infer<typeof credentials>
-function AuthFrame({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+function AuthFrame({ title, subtitle, joining = false, children }: { title: string; subtitle: string; joining?: boolean; children: React.ReactNode }) {
+  const salesOpen = useSalesOpen()
   return <main className="auth-layout container">
     <div className="auth-aside"><span className="aside-mark"><Compass size={30} /></span><div className="kicker">ROTAM KARİYER</div>
       <h2>Kamu ve özel sektör tek hesapta.</h2><p>Hesabını doğruladıktan sonra profilini oluşturabilir, ilanları kaydedip başvurularını takip edebilirsin.</p>
+      {joining && !salesOpen && <><p><strong>Üyelik ücretsiz. Üye olunca açılanlar:</strong></p><BenefitList /></>}
     </div>
     <section className="auth-card"><h1>{title}</h1><p className="muted">{subtitle}</p>{children}</section>
   </main>
@@ -55,7 +59,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' | 'forgot' | 're
       }
     } catch (e) { setError(e instanceof Error ? e.message : 'İşlem tamamlanamadı.') }
   }
-  return <AuthFrame title={titles[mode]} subtitle={subtitles[mode]}>
+  return <AuthFrame title={titles[mode]} subtitle={subtitles[mode]} joining={mode === 'register'}>
     {message ? <div className="success-box"><CheckCircle2 size={22} /><div>{message}<br /><Link to="/giris">Giriş sayfasına git</Link></div></div> :
       <form className="form-stack" onSubmit={handleSubmit(submit)}>
         <label>E-posta adresi<div className="input-icon"><Mail size={18} /><input type="email" autoComplete="email" placeholder="ornek@eposta.com" {...register('email')} /></div>

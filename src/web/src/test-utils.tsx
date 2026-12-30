@@ -10,11 +10,11 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear() })
 type Reply = unknown | ((body: unknown, url: URL) => unknown)
 export type Call = { method: string; path: string; search: URLSearchParams; body: unknown }
 /** Yalnızca ağı taklit eder; tanımlanmamış istek testi düşürür. Durum kodu için { $status, ... } döndürülür. */
-export function mockApi(routes: Record<string, Reply>, session?: { features?: string[]; roles?: string[]; plan?: boolean }) {
+export function mockApi(routes: Record<string, Reply>, session?: { features?: string[]; roles?: string[]; plan?: boolean; free?: boolean }) {
   const calls: Call[] = []
   const all: Record<string, Reply> = {
     'POST /auth/refresh': { accessToken: 't' },
-    'GET /me/account': { userId: '1', email: 'uye@example.com', emailConfirmed: true, roles: session?.roles ?? [], features: session?.features ?? [], activePlan: session?.plan === false ? null : { planId: 'p', code: 'starter', name: 'Başlangıç', status: 'Active', endDate: '2027-01-01' } },
+    'GET /me/account': { userId: '1', email: 'uye@example.com', emailConfirmed: true, roles: session?.roles ?? [], features: session?.features ?? [], freeMembership: !!session?.free, activePlan: session?.plan === false ? null : { planId: 'p', code: 'starter', name: 'Başlangıç', status: 'Active', endDate: '2027-01-01' } },
     'GET /jobs/overview': { activeJobs: 0, turkeyJobs: 0, newToday: 0, publicJobs: 0, categories: [], companies: [], sources: [{ code: 'lever-tr', name: 'Lever', count: 3 }], popularSearches: [] },
     'GET /legal/seller': { complete: false, seller: null },
     'GET /jobs/categories': [], 'GET /me/saved-jobs': [], ...routes,

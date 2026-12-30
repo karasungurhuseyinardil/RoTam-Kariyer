@@ -23,7 +23,7 @@ public static class CareerIntelligenceAndKvkkEndpoints
         var me = api.MapGroup("/me").RequireAuthorization();
 
         // Hesap özeti: aktif yetkiler ve roller (UI görünürlüğü için; güvenlik sunucu tarafında uygulanır)
-        me.MapGet("/account", async (ClaimsPrincipal user, UserManager<AppUser> users, CareerDbContext db, CancellationToken ct) =>
+        me.MapGet("/account", async (ClaimsPrincipal user, UserManager<AppUser> users, CareerDbContext db, IConfiguration config, CancellationToken ct) =>
         {
             var uid = user.UserId();
             var appUser = await users.FindByIdAsync(uid.ToString());
@@ -38,17 +38,16 @@ public static class CareerIntelligenceAndKvkkEndpoints
 
             string? planCode = null;
             string? planName = null;
-            string[] features = [];
-            object[] limits = [];
+            var free = !SalesTerms.Open(config);
+            var quotas = free ? new Dictionary<string, int?>(FreeMembership.Features) : [];
             if (activeSub is not null)
             {
                 var plan = await db.Plans.AsNoTracking().SingleOrDefaultAsync(p => p.Id == activeSub.PlanId, ct);
                 planCode = plan?.Code;
                 planName = plan?.Name;
                 var planFeatures = await db.Features.AsNoTracking().Where(f => f.PlanId == activeSub.PlanId).ToListAsync(ct);
-                features = planFeatures.Select(f => f.Feature).ToArray();
-                limits = planFeatures.Where(f => PlanCatalog.UnitOf(f.Feature) != LimitUnit.None)
-                    .Select(f => (object)new { feature = f.Feature, limit = f.MonthlyQuota, unit = PlanCatalog.UnitOf(f.Feature) }).ToArray();
+                foreach (var f in planFeatures)
+                    quotas[f.Feature] = quotas.TryGetValue(f.Feature, out var own) ? PlanCatalog.Widest([own, f.MonthlyQuota]) : f.MonthlyQuota;
             }
 
             return Results.Ok(new
@@ -58,8 +57,10 @@ public static class CareerIntelligenceAndKvkkEndpoints
                 emailConfirmed = appUser.EmailConfirmed,
                 roles,
                 activePlan = activeSub is null ? null : new { activeSub.PlanId, code = planCode, name = planName, status = activeSub.Status.ToString(), activeSub.EndDate },
-                features,
-                limits
+                freeMembership = free,
+                features = quotas.Keys,
+                limits = quotas.Where(q => PlanCatalog.UnitOf(q.Key) != LimitUnit.None)
+                    .Select(q => new { feature = q.Key, limit = q.Value, unit = PlanCatalog.UnitOf(q.Key) })
             });
         });
 

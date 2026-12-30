@@ -190,7 +190,7 @@ class SubscriptionPaywallScreen extends StatelessWidget {
             return InfoCard(
               title: 'Mevcut üyelik',
               text: subs.isEmpty
-                  ? 'Aktif veya geçmiş üyelik bulunmuyor.'
+                  ? 'Ücretli aboneliğin yok.'
                   : 'Durum: ${asMap(subs.first)['status']} · Bitiş: ${dateText(asMap(subs.first)['endDate'])}',
             );
           },

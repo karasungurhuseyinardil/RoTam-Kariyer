@@ -59,7 +59,7 @@ const content: Record<'terms' | 'privacy' | 'kvkk' | 'refund', { title: string; 
 
 /** Satış kapalıyken ödeme bölümlerinin yerine geçen metin; null olan bölüm gösterilmez. */
 const closedSections: Record<string, [string, string] | null> = {
-  'Üyelik ve ödemeler': ['Üyelik', 'Sitede ücretli üyelik satışı yapılmaz. İlanlar ve kişisel araçlar, hesabında tanımlı bir üyelik varsa açılır.'],
+  'Üyelik ve ödemeler': ['Üyelik', 'Üyelik ücretsizdir, sitede ücretli üyelik satışı yapılmaz. Kayıt olup e-posta adresini doğrulayan herkes ilanları ve kişisel araçları kullanabilir.'],
   'Ödeme bilgileri': null,
 }
 function SellerSection({ title, query }: { title: string; query: ReturnType<typeof useSeller> }) {

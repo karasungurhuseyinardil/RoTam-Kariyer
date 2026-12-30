@@ -158,7 +158,7 @@ public sealed class CommunicationRetentionWorker(CareerDbContext db, IConfigurat
     }
 }
 
-public sealed class JobNotificationWorker(CareerDbContext db)
+public sealed class JobNotificationWorker(CareerDbContext db, IConfiguration config)
 {
     private Task<int> Insert(Guid user, string kind, Guid reference, string title, string body, DateTime now, CancellationToken ct)
     {
@@ -173,11 +173,12 @@ public sealed class JobNotificationWorker(CareerDbContext db)
     public async Task Run(CancellationToken ct)
     {
         var now = DateTime.UtcNow;
+        bool free = SalesTerms.IsFree(config, "notifications"), freeKpss = SalesTerms.IsFree(config, "kpss_eligibility");
         var usersQuery = from p in db.NotificationPreferences.AsNoTracking()
-            where p.JobAlerts && db.Subscriptions.Any(s => s.UserId == p.UserId
+            where p.JobAlerts && (free || db.Subscriptions.Any(s => s.UserId == p.UserId
                 && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled)
                 && s.StartDate <= now && s.EndDate > now
-                && db.Features.Any(f => f.PlanId == s.PlanId && f.Feature == "notifications"))
+                && db.Features.Any(f => f.PlanId == s.PlanId && f.Feature == "notifications")))
             orderby p.UserId
             select p.UserId;
         var weights = await db.MatchingConfigurations.AsNoTracking().SingleAsync(c => c.Id == 1, ct);
@@ -195,10 +196,10 @@ public sealed class JobNotificationWorker(CareerDbContext db)
             var ids = users.ToArray();
             var profiles = await db.Profiles.AsNoTracking().Where(p => ids.Contains(p.UserId)).ToDictionaryAsync(p => p.UserId, ct);
             var kpssProfiles = await db.KpssProfiles.AsNoTracking().Include(p => p.Scores)
-                .Where(p => ids.Contains(p.UserId) && db.Subscriptions.Any(s => s.UserId == p.UserId
+                .Where(p => ids.Contains(p.UserId) && (freeKpss || db.Subscriptions.Any(s => s.UserId == p.UserId
                     && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled)
                     && s.StartDate <= now && s.EndDate > now
-                    && db.Features.Any(f => f.PlanId == s.PlanId && f.Feature == "kpss_eligibility"))).ToDictionaryAsync(p => p.UserId, ct);
+                    && db.Features.Any(f => f.PlanId == s.PlanId && f.Feature == "kpss_eligibility")))).ToDictionaryAsync(p => p.UserId, ct);
             foreach (var user in users)
             {
                 ct.ThrowIfCancellationRequested();

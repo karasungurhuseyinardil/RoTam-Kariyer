@@ -332,7 +332,7 @@ public static class AdminEndpoints
             return Results.Ok(failedAi.Concat(failedSources).Concat(failedPayments).OrderByDescending(x => x.createdAt).Take(50));
         });
 
-        admin.MapPost("/notifications", async (AdminNotificationInput input, ClaimsPrincipal actor, CareerDbContext db, CancellationToken ct) =>
+        admin.MapPost("/notifications", async (AdminNotificationInput input, ClaimsPrincipal actor, CareerDbContext db, IConfiguration config, CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(input.Title) || input.Title.Length > 150 || string.IsNullOrWhiteSpace(input.Body) || input.Body.Length > 500)
                 return Problem(400, "Başlık (<=150) ve mesaj (<=500) zorunludur.");
@@ -350,9 +350,11 @@ public static class AdminEndpoints
                 await db.SaveChangesAsync(ct);
                 return Results.Ok(new { sent = 1 });
             }
-            var userIds = await db.Subscriptions.AsNoTracking()
-                .Where(s => (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled) && s.StartDate <= now && s.EndDate > now)
-                .Select(s => s.UserId).Distinct().Take(1000).ToListAsync(ct);
+            // Satış kapalıyken doğrulanmış her hesap üyedir.
+            var recipients = SalesTerms.Open(config)
+                ? db.Subscriptions.AsNoTracking().Where(s => (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled) && s.StartDate <= now && s.EndDate > now).Select(s => s.UserId)
+                : db.Users.AsNoTracking().Where(u => u.EmailConfirmed).Select(u => u.Id);
+            var userIds = await recipients.Distinct().Take(1000).ToListAsync(ct);
             foreach (var uid in userIds)
                 db.Notifications.Add(new UserNotification
                 {

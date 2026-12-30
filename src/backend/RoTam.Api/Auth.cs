@@ -19,14 +19,14 @@ public static class PrincipalExtensions
 
 public sealed record FeatureRequirement(string Feature) : IAuthorizationRequirement;
 
-public sealed class FeatureHandler(CareerDbContext db)
+public sealed class FeatureHandler(CareerDbContext db, IConfiguration config)
     : AuthorizationHandler<FeatureRequirement>
 {
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, FeatureRequirement requirement)
     {
         if (!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)) return;
         var now = DateTime.UtcNow;
-        var allowed = context.User.IsInRole("Admin") || await db.Subscriptions.AnyAsync(s => s.UserId == id
+        var allowed = context.User.IsInRole("Admin") || SalesTerms.IsFree(config, requirement.Feature) || await db.Subscriptions.AnyAsync(s => s.UserId == id
             && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled)
             && s.StartDate <= now && now < s.EndDate
             && db.Features.Any(f => f.PlanId == s.PlanId && f.Feature == requirement.Feature));
@@ -34,16 +34,16 @@ public sealed class FeatureHandler(CareerDbContext db)
     }
 }
 
-/// <summary>İlanları yalnızca geçerli ücretli üyeliği olanlar ve yöneticiler görebilir.</summary>
+/// <summary>Satış kapalıyken ilanları her üye görür. Satış açıkken geçerli bir paket veya yöneticilik gerekir.</summary>
 public sealed record MembershipRequirement : IAuthorizationRequirement;
 
-public sealed class MembershipHandler(CareerDbContext db) : AuthorizationHandler<MembershipRequirement>
+public sealed class MembershipHandler(CareerDbContext db, IConfiguration config) : AuthorizationHandler<MembershipRequirement>
 {
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, MembershipRequirement requirement)
     {
         if (!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)) return;
         var now = DateTime.UtcNow;
-        if (context.User.IsInRole("Admin") || await db.Subscriptions.AnyAsync(s => s.UserId == id
+        if (context.User.IsInRole("Admin") || !SalesTerms.Open(config) || await db.Subscriptions.AnyAsync(s => s.UserId == id
             && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled)
             && s.StartDate <= now && now < s.EndDate))
             context.Succeed(requirement);

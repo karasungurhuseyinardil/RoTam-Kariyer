@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from './api'
 import { useAuth, useJobAccess } from './auth'
 import { SlowLoadingNotice } from './components'
+import { BenefitList } from './membership'
 import { PlansLink, useSalesOpen } from './sales'
 import { JobCard } from './features/jobs/JobCard'
 import { JobFilters } from './features/jobs/JobFilters'
@@ -30,6 +31,13 @@ function safeUrl(value: string) {
 function JobPaywall() {
   const { state } = useAuth()
   const salesOpen = useSalesOpen()
+  if (!salesOpen && state !== 'member') return <div className="empty-state"><span className="feature-icon blue"><LockKeyhole size={24} /></span>
+    <h2>İlanları görmek için ücretsiz üye ol</h2>
+    <p>Üyelik ücretsiz, kart bilgisi istenmez. Üye olunca bunların hepsi açılır:</p>
+    <BenefitList />
+    <div className="inline-actions" style={{ justifyContent: 'center' }}>
+      <Link className="button primary" to="/kayit">Ücretsiz üye ol <ArrowRight size={16} /></Link><Link className="button secondary" to="/giris">Giriş yap</Link>
+    </div></div>
   return <div className="empty-state"><span className="feature-icon blue"><LockKeyhole size={24} /></span>
     <h2>İlanlar üyelere özel</h2>
     <p>{!salesOpen ? 'İlanları ve geçmiş kayıtları görmek için hesabında aktif bir üyelik olması gerekiyor.' : state === 'member' ? 'İlanları ve geçmiş kayıtları görmek için bir üyelik paketi seç.' : 'İlanları ve geçmiş kayıtları görmek için hesabını aç ve bir üyelik paketi seç.'}</p>

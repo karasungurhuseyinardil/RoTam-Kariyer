@@ -55,7 +55,7 @@ export type Plan = {
 export type AccountSummary = {
   userId: string; email: string; emailConfirmed: boolean; roles: string[]
   activePlan: { planId: string; code: string; name: string; status: string; endDate: string } | null
-  features: string[]
+  features: string[]; freeMembership?: boolean
 }
 export type Profile = {
   fullName: string; city: string | null; phone: string | null; educationLevel: string | null

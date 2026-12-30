@@ -9,13 +9,12 @@ public sealed class SalesTerms(CareerDbContext db, IConfiguration config, Featur
 {
     public const string Accepted = "ContractAccepted", Sent = "ContractSent";
 
-    public SellerInfo Seller
+    public SellerInfo Seller => ReadSeller(config);
+
+    private static SellerInfo ReadSeller(IConfiguration config)
     {
-        get
-        {
-            string Read(string key) => config["Legal:Seller:" + key]?.Trim() ?? "";
-            return new(Read("Name"), Read("TaxId"), Read("TaxOffice"), Read("Address"), Read("Phone"), Read("Email"));
-        }
+        string Read(string key) => config["Legal:Seller:" + key]?.Trim() ?? "";
+        return new(Read("Name"), Read("TaxId"), Read("TaxOffice"), Read("Address"), Read("Phone"), Read("Email"));
     }
 
     public async Task<IReadOnlyList<SalesDocument>?> ForPrice(Guid priceId, string? buyerEmail, CancellationToken ct)
@@ -38,7 +37,11 @@ public sealed class SalesTerms(CareerDbContext db, IConfiguration config, Featur
     }
 
     /// <summary>Satış ayrıca açılmadıkça satıcı bilgileri kayıtlı olsa bile hiçbir yerde gösterilmez ve ödeme alınmaz.</summary>
-    public bool IsOpen => config.GetValue("Legal:SalesOpen", false) && Seller.IsComplete;
+    public bool IsOpen => Open(config);
+    public static bool Open(IConfiguration config) => config.GetValue("Legal:SalesOpen", false) && ReadSeller(config).IsComplete;
+
+    /// <summary>Satış kapalıyken site ücretsizdir: kayıtlı her üye <see cref="FreeMembership"/> özelliklerini kullanır.</summary>
+    public static bool IsFree(IConfiguration config, string feature) => !Open(config) && FreeMembership.Features.ContainsKey(feature);
 
     /// <summary>Onaylanan metni olduğu gibi saklar; ispat ve alıcıya gönderim bu kayıttan yapılır.</summary>
     public static SubscriptionEvent Record(Guid subscriptionId, IReadOnlyList<SalesDocument> documents, DateTime now) => new()
