@@ -135,6 +135,7 @@ builder.Services.AddHttpClient<ShopierPaymentProvider>(client =>
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<IPaymentProvider>(sp => sp.GetRequiredService<ShopierPaymentProvider>());
 builder.Services.AddScoped<PaymentProcessor>();
+builder.Services.AddScoped<SalesTerms>();
 builder.Services.AddScoped<ShopierSyncWorker>();
 builder.Services.AddScoped<IStoreReceiptValidator, AppleAppStoreValidator>();
 builder.Services.AddScoped<IStoreReceiptValidator, GooglePlayValidator>();
@@ -315,6 +316,7 @@ app.MapAdminPanel();
 app.MapAdminJobs();
 app.MapSavedSearches();
 var api = app.MapGroup("/api/v1");
+SalesTerms.Map(api);
 api.MapGet("/plans", async (CareerDbContext db, Microsoft.Extensions.Caching.Distributed.IDistributedCache cache, FeatureStatus status, CancellationToken ct) =>
 {
     var cached = await cache.GetStringAsync("public:plans", ct);

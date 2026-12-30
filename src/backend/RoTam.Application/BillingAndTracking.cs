@@ -4,7 +4,7 @@ using RoTam.Domain;
 
 namespace RoTam.Application;
 
-public sealed record CheckoutRequest(Guid PlanPriceId, string? ReturnUrl);
+public sealed record CheckoutRequest(Guid PlanPriceId, string? ReturnUrl, string? AcceptedContractVersion = null);
 public sealed record CheckoutSession(string Provider, string ExternalPaymentId, string? RedirectUrl);
 public sealed record StoreReceiptInput(string Platform, string ProductId, string ReceiptData, string? TransactionId, Guid? PlanPriceId = null);
 

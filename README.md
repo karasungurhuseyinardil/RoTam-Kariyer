@@ -46,9 +46,21 @@ Entegrasyon testleri `ROTAM_TEST_DB` tanımlı değilse atlanır. İlan servisi 
 ## Ödeme ve Mağaza Ortam Değişkenleri
 
 - **Web (Shopier)**: `Payments__Shopier__AccessToken` (kişisel erişim anahtarı). Boşken satın alma kapalıdır; bildirim aboneliği açılışta kendiliğinden kurulur.
+- **Satıcı bilgileri**: `Legal__Seller__Name`, `Legal__Seller__TaxId`, `Legal__Seller__TaxOffice` (isteğe bağlı), `Legal__Seller__Address`, `Legal__Seller__Phone`, `Legal__Seller__Email`. Sözleşmede ve KVKK metninde yayımlanır, eksikse satın alma kapalıdır. Sözleşme metni `SalesDocuments.cs` içindedir; metin değişince `Version` da değişmelidir.
 - **Web (iyzico)**: `Payments__Iyzico__Enabled=true`, `Payments__Iyzico__BaseUrl`, `Payments__Iyzico__ApiKey`, `Payments__Iyzico__SecretKey`, `Payments__Iyzico__WebhookSecret`
 - **Apple App Store**: `StoreBilling__Apple__Enabled=true`, `StoreBilling__Apple__KeyId`, `StoreBilling__Apple__IssuerId`, `StoreBilling__Apple__PrivateKey`
 - **Google Play**: `StoreBilling__Google__Enabled=true`, `StoreBilling__Google__PackageName`, `StoreBilling__Google__ServiceAccountJson`
+
+## Veritabanı yedeği
+
+    .\tools\yedek\yedek-al.ps1
+
+Supabase bağlantı adresini gizli olarak sorar, yedeği `Belgeler\RoTam Yedek` klasörüne alır ve dosyanın okunabildiğini doğrular. Yedek kişisel veri içerir, paylaşma.
+90 günden eski yedekler yeni yedek alınınca silinir (KVKK metnindeki süre). Geri yükleme yalnızca boş bir veritabanına yapılır:
+
+    pg_restore --no-owner --no-privileges --dbname "BOS_VERITABANI_ADRESI" "yedek.dump"
+
+`schema "public" already exists` uyarısı zararsızdır.
 
 ## Mobil istemci (Flutter)
 

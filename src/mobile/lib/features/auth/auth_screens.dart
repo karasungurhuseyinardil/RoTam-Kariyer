@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/api.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+
+const _siteUrl = String.fromEnvironment('SITE_URL', defaultValue: 'https://rotam-web.onrender.com');
+Future<void> _openPage(String path) => launchUrl(Uri.parse('$_siteUrl/$path'), mode: LaunchMode.externalApplication);
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
@@ -291,6 +295,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       validator: (v) => (v == null || v.length < 12) ? 'Parola en az 12 karakter olmalıdır.' : null,
                     ),
                     const SizedBox(height: 20),
+                    const Text(
+                      'Hesap oluşturarak Kullanım koşullarını kabul edersin. Verilerinin nasıl işlendiği KVKK aydınlatma metninde yazar.',
+                    ),
+                    Wrap(
+                      children: [
+                        TextButton(onPressed: () => _openPage('kullanim-kosullari'), child: const Text('Kullanım koşulları')),
+                        TextButton(onPressed: () => _openPage('kvkk'), child: const Text('KVKK aydınlatma metni')),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
                     FilledButton(
                       onPressed: _busy ? null : _submit,
                       child: Text(_busy ? 'Kaydediliyor…' : 'Hesap oluştur'),

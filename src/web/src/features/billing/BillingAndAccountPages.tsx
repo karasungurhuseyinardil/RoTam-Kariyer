@@ -88,6 +88,17 @@ export function FeaturesPage() {
 
 export function BillingHistoryPage() {
   const billing = useQuery({ queryKey: ['me', 'billing'], queryFn: () => api<BillingData>('/me/billing'), retry: false })
+  const contract = useMutation({
+    mutationFn: (id: string) => api<{ text: string }>(`/me/billing/${id}/contract`),
+    onSuccess: data => {
+      const url = URL.createObjectURL(new Blob([data.text], { type: 'text/plain;charset=utf-8' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'rotam-uyelik-sozlesmesi.txt'
+      a.click()
+      URL.revokeObjectURL(url)
+    },
+  })
   return <>
     <div className="member-heading"><div className="kicker">FATURALANDIRMA</div><h1>Ödeme ve fatura geçmişi</h1>
       <p>Ödeme işlemlerini ve abonelik yaşam döngüsü olaylarını takip et.</p></div>
@@ -100,8 +111,10 @@ export function BillingHistoryPage() {
               <strong>{p.planName} ({p.period === 'yearly' ? 'Yıllık' : p.period === 'one_time' ? 'Tek seferlik' : 'Aylık'})</strong>
               <span>{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: p.currency }).format(p.amount)} · {p.provider}</span>
               <span>{p.status} · {dateText(p.createdAt)}</span>
+              {p.provider === 'shopier' && <button className="button secondary" disabled={contract.isPending} onClick={() => contract.mutate(p.id)}><Download size={16} /> Sözleşme</button>}
             </div>)}
         </section>
+        {contract.isError && <div role="alert" className="error-box">Sözleşme indirilemedi. {contract.error.message}</div>}
         <section className="profile-form"><h2><CreditCard size={19} /> Abonelik olayları</h2>
           {billing.data.events.length === 0 ? <p className="muted">Henüz abonelik olayı bulunmuyor.</p> :
             billing.data.events.map(e => <div className="history-row" key={e.id}>

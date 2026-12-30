@@ -69,12 +69,23 @@ public static class BillingAndTrackingEndpoints
 
             var events = await (from e in db.SubscriptionEvents.AsNoTracking()
                 join s in db.Subscriptions.AsNoTracking() on e.SubscriptionId equals s.Id
-                where s.UserId == uid
+                where s.UserId == uid && e.EventType != SalesTerms.Accepted
                 orderby e.OccurredAt descending
                 select new { e.Id, e.SubscriptionId, e.EventType, e.Detail, e.OccurredAt })
                 .Take(50).ToListAsync(ct);
 
             return Results.Ok(new { payments, events });
+        });
+
+        me.MapGet("/billing/{paymentId:guid}/contract", async (Guid paymentId, ClaimsPrincipal user, CareerDbContext db, CancellationToken ct) =>
+        {
+            var uid = user.UserId();
+            var text = await (from p in db.Payments.AsNoTracking()
+                join e in db.SubscriptionEvents.AsNoTracking() on p.SubscriptionId equals e.SubscriptionId
+                where p.Id == paymentId && p.UserId == uid && e.EventType == SalesTerms.Accepted
+                orderby e.OccurredAt descending
+                select e.Detail).FirstOrDefaultAsync(ct);
+            return text is null ? Results.NotFound() : Results.Ok(new { text });
         });
 
         me.MapPost("/subscription/cancel", async (ClaimsPrincipal user, CareerDbContext db, CancellationToken ct) =>
@@ -97,11 +108,16 @@ public static class BillingAndTrackingEndpoints
             UserManager<AppUser> users,
             IEnumerable<IPaymentProvider> providers,
             IConfiguration config,
+            SalesTerms terms,
             CancellationToken ct) =>
         {
             var provider = providers.FirstOrDefault(p => p.IsConfigured);
             if (provider is null)
                 return Problem(503, "Ödeme sağlayıcısı henüz yapılandırılmadı.");
+            if (!terms.Seller.IsComplete)
+                return Problem(503, "Satıcı bilgileri tamamlanmadığı için satın alma henüz kapalı.");
+            if (input.AcceptedContractVersion != SalesDocuments.Version)
+                return Problem(409, "Güncel ön bilgilendirme formunu ve mesafeli satış sözleşmesini onaylaman gerekiyor. Sayfayı yenileyip tekrar dene.");
 
             var uid = user.UserId();
             var appUser = await users.FindByIdAsync(uid.ToString());
@@ -113,6 +129,9 @@ public static class BillingAndTrackingEndpoints
                 select new { Price = pp, Plan = pl }).SingleOrDefaultAsync(ct);
             if (price is null || price.Price.Amount <= 0)
                 return Problem(400, "Geçerli ve fiyatlandırılmış bir üyelik paketi seçin.");
+
+            var contract = await terms.ForPrice(price.Price.Id, appUser.Email, ct);
+            if (contract is null) return Problem(400, "Geçerli ve fiyatlandırılmış bir üyelik paketi seçin.");
 
             var clientBase = config["Client:BaseUrl"]?.TrimEnd('/') ?? "";
             var returnUrl = !string.IsNullOrWhiteSpace(input.ReturnUrl)
@@ -128,8 +147,12 @@ public static class BillingAndTrackingEndpoints
                 var open = await db.Payments.AsNoTracking().Where(p => p.UserId == uid && p.PlanPriceId == price.Price.Id && p.Provider == provider.Code
                     && p.Status == PaymentStatus.Pending && p.Amount == price.Price.Amount && p.CreatedAt > now.AddHours(-24))
                     .OrderByDescending(p => p.CreatedAt).FirstOrDefaultAsync(ct);
-                if (open is not null)
+                if (open?.SubscriptionId is { } openSubscription)
+                {
+                    db.SubscriptionEvents.Add(SalesTerms.Record(openSubscription, contract, now));
+                    await db.SaveChangesAsync(ct);
                     return Results.Ok(new { paymentId = open.Id, provider = provider.Code, redirectUrl = ShopierPaymentProvider.ProductUrl(open.ExternalPaymentId) });
+                }
             }
             var sub = new Subscription
             {
@@ -157,6 +180,7 @@ public static class BillingAndTrackingEndpoints
             payment.ExternalPaymentId = session.ExternalPaymentId;
             db.Subscriptions.Add(sub);
             db.Payments.Add(payment);
+            db.SubscriptionEvents.Add(SalesTerms.Record(sub.Id, contract, now));
             db.SubscriptionEvents.Add(new SubscriptionEvent
             {
                 SubscriptionId = sub.Id, EventType = "CheckoutInitiated",

@@ -43,6 +43,19 @@ services:
       # Shopier > Hesabım > Kişisel Erişim Anahtarı (PAT). Boşsa siteden satın alma kapalıdır.
       - key: Payments__Shopier__AccessToken
         sync: false
+      # Satıcı bilgileri sözleşmede ve KVKK metninde herkese görünür. Biri eksikse satın alma kapalı kalır.
+      - key: Legal__Seller__Name
+        sync: false
+      - key: Legal__Seller__TaxId
+        sync: false
+      - key: Legal__Seller__TaxOffice
+        sync: false
+      - key: Legal__Seller__Address
+        sync: false
+      - key: Legal__Seller__Phone
+        sync: false
+      - key: Legal__Seller__Email
+        sync: false
       # tools/kamu-ilan görevinin kamu ilanlarını göndermek için kullandığı gizli anahtar
       - key: Ingest__Key
         sync: false

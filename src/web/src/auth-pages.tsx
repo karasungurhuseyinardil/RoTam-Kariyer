@@ -64,6 +64,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' | 'forgot' | 're
           {errors.password && <span className="field-error">{errors.password.message}</span>}</label>}
         {mode === 'register' && <small className="muted">En az 12 karakter, büyük ve küçük harf, rakam ve özel karakter kullan.</small>}
         {mode === 'login' && <Link className="form-link" to="/sifremi-unuttum">Parolamı unuttum</Link>}
+        {mode === 'register' && <small className="muted">Hesap oluşturarak <Link to="/kullanim-kosullari" target="_blank">Kullanım koşullarını</Link> kabul edersin. Verilerinin nasıl işlendiği <Link to="/kvkk" target="_blank">KVKK aydınlatma metninde</Link> yazar.</small>}
         {error && <div role="alert" className="error-box">{error}</div>}
         <button className="button primary full" disabled={isSubmitting}>{isSubmitting ? 'İşleniyor…' : titles[mode]} <ArrowRight size={18} /></button>
       </form>}

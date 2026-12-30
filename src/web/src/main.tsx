@@ -8,7 +8,8 @@ import { Header, Footer } from './components'
 import { Home, NotFound, Pricing } from './public-pages'
 import { AuthPage, VerifyEmail } from './auth-pages'
 import { Dashboard, MemberLayout, ProfilePage, SubscriptionPage } from './member-pages'
-import { LegalPage } from './legal-pages'
+import { LegalPage, SalesContractPage } from './legal-pages'
+import { CheckoutPage } from './features/billing/CheckoutPage'
 import { JobDiscover, JobDetailPage } from './job-pages'
 import { SubmitJobPage } from './submit-job-page'
 import { KpssPage } from './kpss-page'
@@ -66,6 +67,9 @@ function Site() {
       <Route path="/kullanim-kosullari" element={<LegalPage kind="terms" />} />
       <Route path="/gizlilik" element={<LegalPage kind="privacy" />} />
       <Route path="/kvkk" element={<LegalPage kind="kvkk" />} />
+      <Route path="/iade" element={<LegalPage kind="refund" />} />
+      <Route path="/mesafeli-satis" element={<SalesContractPage />} />
+      <Route path="/satin-al/:priceId" element={<Protected><CheckoutPage /></Protected>} />
       <Route path="/panel" element={<Protected><MemberLayout /></Protected>}>
         <Route index element={<Dashboard />} />
         <Route path="profil" element={<ProfilePage />} />

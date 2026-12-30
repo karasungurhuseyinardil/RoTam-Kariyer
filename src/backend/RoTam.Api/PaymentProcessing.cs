@@ -41,7 +41,7 @@ public sealed class PaymentProcessor(CareerDbContext db)
 }
 
 /// <summary>Kaçan Shopier bildirimlerini tamamlar ve ödenmeden kalan ürünleri mağazadan kaldırır.</summary>
-public sealed class ShopierSyncWorker(CareerDbContext db, ShopierPaymentProvider shopier, PaymentProcessor processor,
+public sealed class ShopierSyncWorker(CareerDbContext db, ShopierPaymentProvider shopier, PaymentProcessor processor, SalesTerms terms,
     IConfiguration config, ILogger<ShopierSyncWorker> log)
 {
     private static readonly TimeSpan CheckoutLifetime = TimeSpan.FromHours(48);
@@ -51,6 +51,7 @@ public sealed class ShopierSyncWorker(CareerDbContext db, ShopierPaymentProvider
     public async Task Run(CancellationToken ct)
     {
         if (!shopier.IsConfigured) return;
+        await terms.SendPending(ct);
         var now = DateTime.UtcNow;
         var hasPending = await db.Payments.AnyAsync(p => p.Provider == ShopierPaymentProvider.ProviderCode && p.Status == PaymentStatus.Pending, ct);
         // Bekleyen ödeme yoksa yalnızca saatte bir, iadeleri yakalamak için bakılır.
@@ -86,5 +87,6 @@ public sealed class ShopierSyncWorker(CareerDbContext db, ShopierPaymentProvider
                 log.LogError("Shopier ödemesi uygulanamadı ({Event}): {Reason}", ev.ExternalEventId, e.Message);
             }
         }
+        await terms.SendPending(ct);
     }
 }
