@@ -42,7 +42,7 @@ public static class AdminEndpoints
             var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
             return Results.Ok(new
             {
-                users = await db.Users.CountAsync(ct),
+                users = await db.Users.Existing().CountAsync(ct),
                 activeSubscriptions = await db.Subscriptions.CountAsync(s =>
                     (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Cancelled) && s.StartDate <= now && s.EndDate > now, ct),
                 activePrivateJobs = await db.Jobs.CountAsync(j => j.IsActive, ct),
@@ -57,7 +57,7 @@ public static class AdminEndpoints
         admin.MapGet("/users", async (CareerDbContext db, UserManager<AppUser> users, ClaimsPrincipal actor, string? q, int? page, CancellationToken ct) =>
         {
             var p = Math.Max(1, page ?? 1);
-            var query = db.Users.AsNoTracking();
+            var query = db.Users.AsNoTracking().Existing();
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var term = q.Trim().ToUpperInvariant();

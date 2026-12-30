@@ -99,7 +99,7 @@ public static class AdminJobEndpoints
                 hubConfigured = hub.IsConfigured,
                 totalJobs = await all.CountAsync(ct), activeJobs = await db.OpenJobs(now).CountAsync(ct), newToday = await all.CountAsync(j => j.FirstSeenAt >= today, ct),
                 multiSourceJobs = await db.OpenJobs(now).CountAsync(j => db.JobSourceLinks.Count(l => l.JobId == j.Id && l.IsActive) > 1, ct),
-                users = await db.Users.CountAsync(ct), savedSearches = await db.SavedSearches.CountAsync(ct), savedJobs = await db.SavedJobs.CountAsync(ct),
+                users = await db.Users.Existing().CountAsync(ct), savedSearches = await db.SavedSearches.CountAsync(ct), savedJobs = await db.SavedJobs.CountAsync(ct),
                 alertsToday = await db.JobAlerts.CountAsync(a => a.CreatedAt >= today, ct),
                 daily = Enumerable.Range(0, 14).Select(i => today.AddDays(i - 13)).Select(d => new { day = d.AddHours(12).ToString("yyyy-MM-dd"), count = daily.Count(x => x >= d && x < d.AddDays(1)) }),
                 sources = bySource.Select(s => new { name = names[s.Key], count = s.Count, newToday = s.Today }).OrderByDescending(s => s.count),

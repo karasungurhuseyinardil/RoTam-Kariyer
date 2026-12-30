@@ -316,7 +316,16 @@ public sealed class JobFlowTests(TestApp app) : IAsyncLifetime
         await app.Service<JobAlertWorker>(w => w.Run(default));
         var export = await TestApp.Json(await member.PostAsJsonAsync("/api/v1/me/data-export", new { password }));
         Assert.Single(export["savedSearches"]!.AsArray()); Assert.Single(export["jobAlerts"]!.AsArray());
+        var (_, admin) = await app.User(admin: true);
+        async Task<int> Listed(string q) => (int)(await TestApp.Json(await admin.GetAsync("/api/v1/admin/users?q=" + q)))["total"]!;
+        async Task<int> Counted(string page) => (int)(await TestApp.Json(await admin.GetAsync("/api/v1/admin/" + page)))["users"]!;
+        Assert.Equal(1, await Listed(uid.ToString("N")));
+        var (dashboard, stats) = (await Counted("dashboard"), await Counted("job-stats"));
         await TestApp.Json(await member.PostAsJsonAsync("/api/v1/me/deletion-request", new { password }));
+        // Satır ödeme kayıtları için durur ama yönetici onu görmez, saymaz.
+        Assert.Equal(DeletedAccounts.Email(uid), await app.Use(db => db.Users.Where(u => u.Id == uid).Select(u => u.Email).SingleAsync()));
+        Assert.Equal(0, await Listed(uid.ToString("N")));
+        Assert.Equal((dashboard - 1, stats - 1), (await Counted("dashboard"), await Counted("job-stats")));
         Assert.Equal(0, await app.Use(async db => await db.SavedSearches.CountAsync(s => s.UserId == uid) + await db.JobAlerts.CountAsync(a => a.UserId == uid)));
     }
 }

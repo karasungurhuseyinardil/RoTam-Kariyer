@@ -11,6 +11,15 @@ public sealed record ChangePasswordInput(string CurrentPassword, string NewPassw
 public sealed record PasswordConfirmInput(string Password);
 public sealed record KpssSimulationRequest(string? ScoreType, decimal? SimulatedScore, string? City);
 
+/// <summary>Silinen hesabın satırı ödeme kayıtları için kalır; kişisel bilgi taşımaz ve yönetim ekranında görünmez.</summary>
+public static class DeletedAccounts
+{
+    private const string Domain = "@DELETED.ROTAM.LOCAL";
+    public static string Email(Guid id) => $"deleted-{id:N}{Domain.ToLowerInvariant()}";
+    public static IQueryable<AppUser> Existing(this IQueryable<AppUser> users) =>
+        users.Where(u => u.NormalizedEmail == null || !u.NormalizedEmail.EndsWith(Domain));
+}
+
 public static class CareerIntelligenceAndKvkkEndpoints
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -317,7 +326,7 @@ public static class CareerIntelligenceAndKvkkEndpoints
             await db.RefreshSessions.Where(s => s.UserId == uid).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, DateTime.UtcNow), ct);
 
             // Anonimleştirilmiş hesap kilidi (finansal/ödeme kayıtları yasal saklama kapsamında korunur)
-            var anon = $"deleted-{uid:N}@deleted.rotam.local";
+            var anon = DeletedAccounts.Email(uid);
             appUser.Email = anon;
             appUser.UserName = anon;
             appUser.NormalizedEmail = anon.ToUpperInvariant();
